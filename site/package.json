@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
-    "@fontsource-variable/geist-mono": "^6.0.1",
-    "@fontsource-variable/mona-sans": "^6.0.1",
-    "astro": "^7.5.4"
+    "@fontsource-variable/geist-mono": "^6.0.2",
+    "@fontsource-variable/mona-sans": "^6.0.2",
+    "astro": "^7.5.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -27,6 +27,6 @@
     "remark-gfm": "^4.0.1",
     "remark-stringify": "^11.0.0",
     "typescript": "~6.0.0",
-    "unified": "^11.0.5"
+    "unified": "^11.0.6"
   }
 }

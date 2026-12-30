@@ -89,7 +89,9 @@ All three pass before a commit. The tests take a SQL text in and compare what co
 
 ## Held-back dependencies
 
-Dependencies kept below their latest version: version kept, version tried, cause, date. None.
+Dependencies kept below their latest version: version kept, version tried, cause, date.
+
+- **TypeScript** (site): 6.0.3 kept, 7.1.2 tried on 2026-12-30. `@astrojs/check` 0.9.12 only accepts the versions 5 and 6.
 
 ## Known advisories
 
