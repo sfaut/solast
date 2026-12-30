@@ -7,8 +7,8 @@ use crate::dialect::Engine;
 use crate::error::ErrorCode;
 use crate::token::{Span, TokenKind};
 use crate::tree::{
-    BinaryOperator as B, CastForm, Expr, ExprKind, Extra, Ident, InList, IsTest, LikeOperator,
-    Literal, LogicalOperator, Name, Quantifier, UnaryOperator, When,
+    BinaryOperator as B, CastForm, DataType, Expr, ExprKind, Extra, Ident, InList, IsTest,
+    LikeOperator, Literal, LogicalOperator, Name, Quantifier, UnaryOperator, When,
 };
 
 /// Reserved words that start no expression, even before a parenthesis.
@@ -95,6 +95,15 @@ const UNITS: &[&str] = &[
     "MILLENNIUM",
     "MILLENNIA",
 ];
+
+/// `DAYS` and `DAY` are the same unit.
+fn singular(unit: String) -> String {
+    match unit.as_str() {
+        "CENTURIES" => "CENTURY".to_string(),
+        "MILLENNIA" => "MILLENNIUM".to_string(),
+        _ => unit.trim_end_matches('S').to_string(),
+    }
+}
 
 /// Types that a string may follow, to make a value (`DATE '2026-01-01'`).
 const TYPED: &[&str] = &[
@@ -372,11 +381,29 @@ impl Parser<'_> {
             self.close("}");
             return ExprKind::Parameter;
         }
-        if matches!(self.kind(1), Some(TokenKind::String(_))) && self.is_any(0, &["D", "T", "TS"]) {
-            self.pass(1);
-            let value = self.string();
+        // `{d '2026-01-01'}`, another spelling of `DATE '2026-01-01'`.
+        if matches!(self.kind(1), Some(TokenKind::String(_)))
+            && let Some(word) = self.accept_any(&["D", "TS", "T"])
+        {
+            let data_type = DataType {
+                span: self.tokens[self.at - 1].span,
+                name: match word {
+                    "D" => "DATE",
+                    "TS" => "TIMESTAMP",
+                    _ => "TIME",
+                }
+                .to_string(),
+                arguments: Vec::new(),
+                arrays: 0,
+            };
+            let start = self.at;
+            let kind = self.string();
+            let value = Box::new(Expr {
+                span: self.span_from(start),
+                kind,
+            });
             self.close("}");
-            return value;
+            return ExprKind::Typed { data_type, value };
         }
         let mut entries = Vec::new();
         while !self.is_symbol(0, "}") {
@@ -629,7 +656,10 @@ impl Parser<'_> {
     fn interval(&mut self) -> Option<ExprKind> {
         let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
         let follows = |symbol| self.is_symbol(1, symbol);
-        if self.calls.contains(&at) || follows(",") || follows(")") || follows(".") {
+        // Without a unit, only a string makes an interval.
+        let bare = matches!(self.kind(1), Some(TokenKind::String(_)));
+        let known = self.calls.contains(&at);
+        if known && !bare || follows(",") || follows(")") || follows(".") {
             return None;
         }
         self.pass(1);
@@ -638,7 +668,9 @@ impl Parser<'_> {
             self.skip_parentheses();
         }
         let is_string = matches!(self.kind(0), Some(TokenKind::String(_)));
-        let value = if is_string {
+        // `INTERVAL '1' + 1 DAY`.
+        let whole = self.engine.is_mysql_family() || self.engine == Engine::Clickhouse;
+        let value = if is_string && (known || !whole) {
             // The string alone: what follows is a unit, not an operand.
             let start = self.at;
             let kind = self.string();
@@ -646,7 +678,7 @@ impl Parser<'_> {
                 span: self.span_from(start),
                 kind,
             }
-        } else if self.engine.is_mysql_family() || self.engine == Engine::Clickhouse {
+        } else if whole {
             self.expression()
         } else {
             self.expression_from(self.levels().multiplicative + 1)
@@ -656,6 +688,11 @@ impl Parser<'_> {
             // `INTERVAL(a, b)`, a function of MySQL; else a column.
             self.is_a_call(at, errors, issues);
             return None;
+        }
+        if unit.is_empty() && whole && !known {
+            // `INTERVAL '1 day' + a`: the string alone.
+            self.is_a_call(at, errors, issues);
+            return self.interval();
         }
         Some(ExprKind::Interval {
             value: Box::new(value),
@@ -681,7 +718,7 @@ impl Parser<'_> {
             self.skip_parentheses();
             return format!("{word} TO {to}");
         }
-        word
+        singular(word)
     }
 
     /// `lambda x, y: x + y` (DuckDB); `None` for a column of this name.

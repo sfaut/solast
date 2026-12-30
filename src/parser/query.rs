@@ -569,8 +569,17 @@ impl Parser<'_> {
     }
 
     fn select_options(&mut self, select: &mut Select) {
+        let start = self.at;
+        let mut choices = 0;
         loop {
+            // `ALL DISTINCT`: MySQL takes both.
+            if choices == 2 {
+                select
+                    .extras
+                    .push(self.extra(start, "ALL DISTINCT", |_| Vec::new()));
+            }
             if self.accept("DISTINCT") {
+                choices += 1;
                 select.distinct = true;
                 if self.accept("ON") {
                     select.distinct_on = self.expression_list();
@@ -591,6 +600,7 @@ impl Parser<'_> {
                 self.accept("WITH TIES");
             } else if !self.is_symbol(1, ".") && !self.is_symbol(1, "(") && self.accept("ALL") {
                 // The default.
+                choices += 1;
             } else {
                 return;
             }

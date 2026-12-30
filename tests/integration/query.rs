@@ -331,6 +331,7 @@ fn reads_what_is_nested_only_once() {
     // Read twice at each level, 60 levels would never end.
     for (opening, closing) in [
         ("INTERVAL (", ")"),
+        ("INTERVAL '1 day' + ", ""),
         ("CONVERT(", " USING utf8mb4)"),
         ("CAST(", ", 'String')"),
         ("(", " + 1)"),

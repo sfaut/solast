@@ -13,7 +13,7 @@ use crate::edit::{Edit, Edited, quote_name};
 use crate::forms::missing;
 use crate::outline::outline;
 use crate::script::Script;
-use crate::token::{Span, StringKind, TokenKind};
+use crate::token::{Span, StringKind, Token, TokenKind};
 use crate::tree::{
     BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Ident, Limit, LimitForm, Literal,
     LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind, UnaryOperator,
@@ -192,7 +192,13 @@ impl<'a> Writer<'a> {
         let is_string = ident.quoted
             && (written.starts_with('\'')
                 || written.starts_with('"') && self.source.lexical_rules().double_quoted_strings);
-        if is_string || !ident.quoted && self.target.is_reserved(&ident.value) {
+        // `1a`, `$a` and letters without ASCII: names without quotes in some
+        // engines only.
+        let first = ident.value.chars().next().unwrap_or('a');
+        let odd = first.is_ascii_digit()
+            || first == '$'
+            || self.target.engine() == Clickhouse && !ident.value.is_ascii();
+        if is_string || !ident.quoted && (odd || self.target.is_reserved(&ident.value)) {
             let quoted = self.target.quote_name(&ident.value);
             self.edit.replace(ident.span, quoted);
         }
@@ -289,6 +295,40 @@ impl<'a> Writer<'a> {
             ExprKind::Literal(Literal::String { value, kind }) => {
                 self.string(expr.span, value, *kind);
             }
+            // `{d '2026-01-01'}`.
+            ExprKind::Typed { data_type, value }
+                if expr.span.of(self.script.text()).starts_with('{') && !self.same_family() =>
+            {
+                let opening = Span::new(expr.span.start, value.span.start);
+                self.edit.replace(opening, format!("{} ", data_type.name));
+                self.edit
+                    .replace(Span::new(value.span.end, expr.span.end), String::new());
+            }
+            // `INTERVAL 5 DAYS`.
+            ExprKind::Interval { value, unit } if self.target.engine().is_mysql_family() => {
+                let rest = Span::new(value.span.end, expr.span.end);
+                let mut words = self
+                    .tokens_in(rest)
+                    .iter()
+                    .filter(|token| token.kind == TokenKind::Word);
+                if let Some(plural) = words.next()
+                    && !same_words(plural.span.of(self.script.text()), unit)
+                {
+                    self.edit.replace(plural.span, unit.clone());
+                }
+            }
+            ExprKind::Lambda { parameters, body } => {
+                let names: Vec<&str> = parameters.iter().map(|name| name.value.as_str()).collect();
+                let names = names.join(", ");
+                // ClickHouse takes `x -> x` without parentheses as a first
+                // argument only.
+                let opening = match self.target.engine() {
+                    Duckdb => format!("lambda {names}: "),
+                    _ => format!("({names}) -> "),
+                };
+                self.edit
+                    .replace(Span::new(expr.span.start, body.span.start), opening);
+            }
             _ => {}
         }
     }
@@ -364,10 +404,8 @@ impl<'a> Writer<'a> {
         };
         for pair in operands.windows(2) {
             let between = Span::new(pair[0].span.end, pair[1].span.start);
-            let symbol = self.script.tokens().iter().find(|token| {
+            let symbol = self.tokens_in(between).iter().find(|token| {
                 token.kind == TokenKind::Symbol
-                    && between.start <= token.span.start
-                    && token.span.end <= between.end
                     && matches!(token.span.of(self.script.text()), "||" | "&&")
             });
             if let Some(symbol) = symbol {
@@ -437,9 +475,22 @@ impl<'a> Writer<'a> {
                 true
             }
         };
-        if !kept {
+        // `'a' 'b'`, one string in some engines.
+        let pieces = self
+            .tokens_in(span)
+            .iter()
+            .filter(|token| matches!(token.kind, TokenKind::String(_)));
+        if !kept || pieces.count() > 1 {
             self.edit.replace(span, target.quote_string(value));
         }
+    }
+
+    /// Tokens between two bytes of the text.
+    fn tokens_in(&self, span: Span) -> &'a [Token] {
+        let tokens = self.script.tokens();
+        let first = tokens.partition_point(|token| token.span.start < span.start);
+        let end = tokens.partition_point(|token| token.span.end <= span.end);
+        &tokens[first..end.max(first)]
     }
 
     // Tokens: the quotes and the comments, wherever they are.
@@ -447,8 +498,16 @@ impl<'a> Writer<'a> {
     fn tokens(&mut self) {
         let text = self.script.text();
         let rules = self.target.lexical_rules();
+        let mut number_ends = usize::MAX;
         for token in self.script.tokens() {
             let written = token.span.of(text);
+            // `1e_1`: a number then a name here, an error there.
+            if token.span.start == number_ends && token.kind == TokenKind::Word {
+                self.refuse(token.span);
+            }
+            if token.kind == TokenKind::Number {
+                number_ends = token.span.end;
+            }
             match token.kind {
                 TokenKind::QuotedName => {
                     let known = written.starts_with(['`', '"', '['])

@@ -73,6 +73,36 @@ fn writes_the_same_forms_in_the_spelling_of_the_target() {
             "INSERT INTO t (a) SELECT 1 -- one",
             "INSERT INTO t (a) SELECT 1 -- one",
         ),
+        (
+            Duckdb,
+            MySql,
+            "SELECT a + INTERVAL 5 DAYS",
+            "SELECT a + INTERVAL 5 DAY",
+        ),
+        (
+            MySql,
+            Postgresql,
+            "SELECT {d '2026-01-01'}, 'a' 'b'",
+            "SELECT DATE '2026-01-01', 'ab'",
+        ),
+        (
+            Clickhouse,
+            Duckdb,
+            "SELECT f(x -> x + 1, a)",
+            "SELECT f(lambda x: x + 1, a)",
+        ),
+        (
+            Duckdb,
+            Clickhouse,
+            "SELECT f(a, lambda x: x + 1), é FROM t",
+            "SELECT f(a, (x) -> x + 1), \"é\" FROM t",
+        ),
+        (
+            MySql,
+            Postgresql,
+            "SELECT 1a FROM t",
+            "SELECT \"1a\" FROM t",
+        ),
         (MySql, Clickhouse, "SELECT 'a\\\\b'", "SELECT 'a\\\\b'"),
         (MySql, Sqlite, "SELECT 'a\\\\b'", "SELECT 'a\\b'"),
     ] {
@@ -103,6 +133,32 @@ fn refuses_a_form_that_the_target_does_not_have() {
         // Read there with other priorities.
         (Postgresql, Sqlite, "SELECT a = b < c", "a = b < c"),
         (MySql, Postgresql, "SELECT x'41'", "x'41'"),
+        (
+            Duckdb,
+            Postgresql,
+            "SELECT t.* AS x FROM t",
+            "SELECT t.* AS x FROM t",
+        ),
+        (
+            MySql,
+            Sqlite,
+            "SELECT ALL DISTINCT a FROM t",
+            "ALL DISTINCT",
+        ),
+        (Sqlite, MySql, "SELECT * FROM (SELECT 1)", "(SELECT 1)"),
+        (
+            Postgresql,
+            Sqlite,
+            "SELECT * FROM a JOIN b JOIN c ON b.x = c.x ON a.x = b.x",
+            "a JOIN b JOIN c ON b.x = c.x ON a.x = b.x",
+        ),
+        (Postgresql, Clickhouse, "SELECT a & b", "a & b"),
+        (
+            Duckdb,
+            MySql,
+            "SELECT INTERVAL '1' DAY TO HOUR",
+            "INTERVAL '1' DAY TO HOUR",
+        ),
     ] {
         assert_eq!(written(from, to, text), Err(what.to_string()), "{text}");
     }
