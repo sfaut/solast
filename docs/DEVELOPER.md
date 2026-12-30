@@ -86,3 +86,17 @@ cargo test --all-features
 ```
 
 All three pass before a commit. The tests take a SQL text in and compare what comes out; they also draw texts at random, which must never stop the parser.
+
+## Held-back dependencies
+
+Dependencies kept below their latest version: version kept, version tried, cause, date. None.
+
+## Known advisories
+
+Read with `cargo audit`, at the root and in `site/wasm/`, and with `npm audit` in `site/`.
+
+- **`css-what` and `domutils`** (site, 2026-12-30): 7 packages reported by `npm audit`, 2 high and 5 moderate, for the time or the stack that deeply nested documents and selectors take, and for selectors written without escape. They come with Astro, through `svgo` and `css-select`. The package `solast` does not depend on them. The only fix proposed goes back to Astro 5: waiting for a newer version of `svgo` or of Astro.
+
+## Workarounds
+
+Code written around a bug of a dependency, to remove once it is fixed; the draft of its ticket goes in `docs/upstream/`. None.
