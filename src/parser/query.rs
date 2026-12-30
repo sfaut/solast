@@ -81,42 +81,44 @@ impl Parser<'_> {
                 )
     }
 
-    /// Is the `n`th token a parenthesis that opens a query?
+    /// Is the `n`th token a parenthesis that opens a query? `((SELECT 1))`
+    /// does; `((SELECT 1), 2)`, `((SELECT 1) + 1)` and
+    /// `((SELECT 1) AS a JOIN b)` start with one, and are none.
     pub(super) fn parenthesis_opens_query(&self, n: usize) -> bool {
-        let mut n = n;
-        if !self.is_symbol(n, "(") {
+        let opened = (n..).take_while(|&n| self.is_symbol(n, "(")).count();
+        if opened == 0 || !self.starts_query_at(n + opened) {
             return false;
         }
-        let first = n;
-        while self.is_symbol(n, "(") {
-            n += 1;
-        }
-        self.starts_query_at(n) && (n == first + 1 || self.only_query(first + 1))
-    }
-
-    /// Does the `n`th token, a parenthesis, hold a query that is the whole of
-    /// what surrounds it? Not in `((SELECT 1), 2)`, nor in
-    /// `((SELECT 1) + 1)`.
-    fn only_query(&self, n: usize) -> bool {
-        let mut depth = 0usize;
-        let mut n = n;
-        while self.kind(n).is_some() {
+        // Each inner parenthesis holds the whole query of the outer one, or
+        // the start of one: `(SELECT 1) UNION SELECT 2`.
+        let mut depth = opened;
+        let mut n = n + opened;
+        let mut left = opened;
+        while left > 1 && self.kind(n).is_some() {
             if self.is_symbol(n, "(") {
                 depth += 1;
             } else if self.is_symbol(n, ")") {
                 depth -= 1;
-                if depth == 0 {
-                    break;
+                if depth < left {
+                    left = depth;
+                    if !self.ends_operand(n + 1) {
+                        return false;
+                    }
                 }
             }
             n += 1;
         }
-        self.kind(n + 1).is_none()
-            || self.is_any(n + 1, CLAUSES)
-            || self.is_word(n + 1, "MINUS")
-            || [")", ";", "|>"]
-                .iter()
-                .any(|end| self.is_symbol(n + 1, end))
+        true
+    }
+
+    /// May the `n`th token follow a query in parentheses, inside a query?
+    fn ends_operand(&self, n: usize) -> bool {
+        self.kind(n).is_none()
+            || self.is_any(n, CLAUSES)
+            || self.is_word(n, "MINUS")
+            || self.is_symbol(n, ")")
+            || self.is_symbol(n, ";")
+            || self.is_symbol(n, "|>")
     }
 
     /// `(SELECT ...)`, without its parentheses.
@@ -169,6 +171,9 @@ impl Parser<'_> {
     /// rows of the query before it, as `SELECT ... FROM (query)` does.
     fn steps(&mut self, mut query: Query) -> Query {
         while self.engine == Engine::Clickhouse && self.is_symbol(0, "|>") {
+            if !self.grow() {
+                break;
+            }
             let at = self.at;
             self.uses(Feature::Pipe, self.here());
             self.pass(1);

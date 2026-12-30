@@ -307,19 +307,7 @@ impl Parser<'_> {
     /// `(a)`, `(a, b)`, `(SELECT ...)`, `()`.
     fn parenthesis(&mut self) -> ExprKind {
         if self.parenthesis_opens_query(0) {
-            // `((SELECT 1) + 1)` opens as a query, and is an expression: only
-            // what follows the inner parenthesis tells.
-            let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
-            self.pass(1);
-            let ambiguous = self.is_symbol(0, "(");
-            let query = self.query();
-            if !ambiguous || self.is_symbol(0, ")") {
-                self.close(")");
-                return ExprKind::Subquery(Box::new(query));
-            }
-            self.at = at;
-            self.errors.truncate(errors);
-            self.issues.truncate(issues);
+            return ExprKind::Subquery(Box::new(self.parenthesized_query()));
         }
         self.pass(1);
         if self.accept_symbol(")") {
@@ -569,11 +557,14 @@ impl Parser<'_> {
 
     /// `CAST(a AS t)`; ClickHouse also writes `CAST(a, 't')`, a function.
     fn cast(&mut self, tries: bool) -> ExprKind {
-        let start = self.at;
+        let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
+        if self.calls.contains(&at) {
+            return self.name_or_call();
+        }
         self.pass(2);
         let operand = Box::new(self.expression());
         if self.engine == Engine::Clickhouse && self.is_symbol(0, ",") {
-            self.at = start;
+            self.is_a_call(at, errors, issues);
             return self.name_or_call();
         }
         let mut extras = Vec::new();
@@ -614,12 +605,14 @@ impl Parser<'_> {
     /// `CONVERT(a, type)`; `None` for `CONVERT(a USING charset)`, a function
     /// with its own syntax.
     fn convert(&mut self) -> Option<ExprKind> {
-        let (at, errors) = (self.at, self.errors.len());
+        let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
+        if self.calls.contains(&at) {
+            return None;
+        }
         self.pass(2);
         let operand = Box::new(self.expression());
         if !self.accept_symbol(",") {
-            self.at = at;
-            self.errors.truncate(errors);
+            self.is_a_call(at, errors, issues);
             return None;
         }
         let data_type = self.data_type();
@@ -634,8 +627,9 @@ impl Parser<'_> {
 
     /// `INTERVAL 1 DAY`, `INTERVAL '1 day'`; `None` for a name or a function.
     fn interval(&mut self) -> Option<ExprKind> {
-        let start = self.at;
-        if self.is_symbol(1, ",") || self.is_symbol(1, ")") || self.is_symbol(1, ".") {
+        let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
+        let follows = |symbol| self.is_symbol(1, symbol);
+        if self.calls.contains(&at) || follows(",") || follows(")") || follows(".") {
             return None;
         }
         self.pass(1);
@@ -660,7 +654,7 @@ impl Parser<'_> {
         let unit = self.interval_unit();
         if unit.is_empty() && !is_string {
             // `INTERVAL(a, b)`, a function of MySQL; else a column.
-            self.at = start;
+            self.is_a_call(at, errors, issues);
             return None;
         }
         Some(ExprKind::Interval {

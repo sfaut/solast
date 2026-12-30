@@ -304,6 +304,7 @@ fn stops_at_a_tree_too_deep_for_the_stack() {
             format!("{}SELECT 1{}", "(".repeat(5_000), ")".repeat(5_000)),
             "SELECT * FROM (".repeat(5_000),
             "CASE WHEN ".repeat(5_000),
+            format!("SELECT 1{}", " |> SELECT 1".repeat(5_000)),
         ] {
             for engine in Engine::ALL {
                 let script = Script::new(&text, Dialect::latest(engine));
@@ -323,6 +324,30 @@ fn stops_at_a_tree_too_deep_for_the_stack() {
         }
     };
     deep.spawn(check).unwrap().join().unwrap();
+}
+
+#[test]
+fn reads_what_is_nested_only_once() {
+    // Read twice at each level, 60 levels would never end.
+    for (opening, closing) in [
+        ("INTERVAL (", ")"),
+        ("CONVERT(", " USING utf8mb4)"),
+        ("CAST(", ", 'String')"),
+        ("(", " + 1)"),
+        ("((SELECT ", ") + 1)"),
+        ("(SELECT * FROM (", " JOIN b))"),
+        ("lambda x: (", ")"),
+    ] {
+        let text = format!("SELECT {}1{}", opening.repeat(60), closing.repeat(60));
+        for engine in Engine::ALL {
+            assert_eq!(
+                Script::new(&text, Dialect::latest(engine))
+                    .statements()
+                    .len(),
+                1
+            );
+        }
+    }
 }
 
 #[test]

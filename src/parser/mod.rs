@@ -18,6 +18,8 @@ mod query;
 mod table;
 mod write;
 
+use std::collections::HashSet;
+
 use crate::dialect::{Dialect, Engine};
 use crate::error::{ErrorCode, SyntaxError, VersionIssue};
 use crate::token::{Span, StringKind, Token, TokenKind};
@@ -120,6 +122,9 @@ struct Parser<'a> {
     issues: Vec<VersionIssue>,
     /// What each token was read as, for the words.
     roles: Vec<WordRole>,
+    /// Tokens `INTERVAL`, `CAST`, `CONVERT` that call a function, which only
+    /// the end of their value tells: known, they are not tried twice.
+    calls: HashSet<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -135,7 +140,17 @@ impl<'a> Parser<'a> {
             errors: Vec::new(),
             issues: Vec::new(),
             roles: vec![WordRole::Unread; tokens.len()],
+            calls: HashSet::new(),
         }
+    }
+
+    /// Goes back to the token `at`, which calls a function after all, with
+    /// what was found since then forgotten.
+    fn is_a_call(&mut self, at: usize, errors: usize, issues: usize) {
+        self.calls.insert(at);
+        self.at = at;
+        self.errors.truncate(errors);
+        self.issues.truncate(issues);
     }
 
     /// The statement at the next token.

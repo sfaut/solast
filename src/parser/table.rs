@@ -396,22 +396,10 @@ impl Parser<'_> {
             };
         }
         if self.parenthesis_opens_query(0) {
-            // `((SELECT 1) AS a JOIN b)`: a query, or a table that starts
-            // with one.
-            let (at, errors, issues) = (self.at, self.errors.len(), self.issues.len());
-            let ambiguous = self.is_symbol(1, "(");
-            self.pass(1);
-            let query = self.query();
-            if !ambiguous || self.is_symbol(0, ")") {
-                self.close(")");
-                return TableKind::Query {
-                    lateral,
-                    query: Box::new(query),
-                };
-            }
-            self.at = at;
-            self.errors.truncate(errors);
-            self.issues.truncate(issues);
+            return TableKind::Query {
+                lateral,
+                query: Box::new(self.parenthesized_query()),
+            };
         }
         let mut tables = self.parenthesized(Self::table);
         if tables.len() == 1 {
