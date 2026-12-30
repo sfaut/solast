@@ -193,7 +193,12 @@ impl Parser<'_> {
 
     /// Reads an operand, then every operator that binds tight enough.
     fn climb(&mut self, level: u8) -> Expr {
-        let mut left = self.operand();
+        let left = self.operand();
+        self.climb_from(left, level)
+    }
+
+    /// Reads every operator that binds tight enough, after an operand.
+    fn climb_from(&mut self, mut left: Expr, level: u8) -> Expr {
         while let Some(infix) = self.infix(&left) {
             if infix.level < level || matches!(left.kind, ExprKind::Missing) {
                 break;
@@ -276,9 +281,23 @@ impl Parser<'_> {
                 self.bracket_list()
             }
             "{" => self.brace(),
+            // ClickHouse: `-1::String` casts the number `-1`.
+            "-" if self.engine == Engine::Clickhouse
+                && self.kind(1) == Some(TokenKind::Number)
+                && self.is_symbol(2, "::") =>
+            {
+                self.unary(1, UnaryOperator::Minus, POSTFIX + 1)
+            }
             "-" => self.unary(1, UnaryOperator::Minus, unary),
             "+" => self.unary(1, UnaryOperator::Plus, unary),
-            "~" => self.unary(1, UnaryOperator::BitNot, unary),
+            "~" => {
+                let level = if self.engine.is_postgresql_family() {
+                    self.levels().shift + 1
+                } else {
+                    unary
+                };
+                self.unary(1, UnaryOperator::BitNot, level)
+            }
             "!" if self.engine.is_mysql_family() => self.unary(1, UnaryOperator::Not, unary),
             "*" => {
                 self.pass(1);
@@ -303,7 +322,8 @@ impl Parser<'_> {
                         .all(|byte| b"+-*/<>=~!@#%^&|`?".contains(&byte))
                     && !matches!(symbol, "=" | "<" | ">" | "<=" | ">=" | "<>") =>
             {
-                let level = self.levels().other;
+                // PostgreSQL and DuckDB: `@ a + b` is `@ (a + b)`, and `~` too.
+                let level = self.levels().shift + 1;
                 self.unary(1, UnaryOperator::Other, level)
             }
             _ => {
@@ -892,10 +912,14 @@ impl Parser<'_> {
             "->" if matches!(engine, Engine::Clickhouse | Engine::Duckdb) => {
                 (Operator::Arrow, levels.arrow)
             }
-            "->>" if engine == Engine::Duckdb => binary(B::JsonGetText, levels.arrow),
+            "->>" if engine == Engine::Duckdb => binary(B::JsonGetText, levels.json),
             "->" => binary(B::JsonGet, levels.json),
             "->>" => binary(B::JsonGetText, levels.json),
+            "~" if engine == Engine::Duckdb => binary(B::Matches, levels.predicate),
             "~" if postgresql => binary(B::Matches, levels.other),
+            "!~" | "~*" | "!~*" | "~~" | "!~~" | "~~~" if engine == Engine::Duckdb => {
+                binary(B::Other, levels.predicate)
+            }
             "::" => (Operator::Cast, POSTFIX),
             "[" => (Operator::Bracket, POSTFIX),
             // `t.1`, `(a).b`; a name is read whole by `name_after`.
@@ -1061,12 +1085,15 @@ impl Parser<'_> {
                 };
                 let low = Box::new(self.expression_from(low));
                 self.expect("AND");
+                // MySQL and MariaDB: `a BETWEEN 1 AND b LIKE c` ends with
+                // `b LIKE c`.
+                let high = level + u8::from(!self.engine.is_mysql_family());
                 ExprKind::Between {
                     operand,
                     negated,
                     symmetric,
                     low,
-                    high: Box::new(self.expression_from(level + 1)),
+                    high: Box::new(self.expression_from(high)),
                 }
             }
             Operator::In { negated, global } => ExprKind::In {
@@ -1079,7 +1106,17 @@ impl Parser<'_> {
                 if operator == LikeOperator::MemberOf {
                     self.uses(Feature::MemberOf, at);
                 }
-                let pattern = Box::new(self.expression_from(level + 1));
+                let mut pattern = self.expression_from(level + 1);
+                // MariaDB: a test that starts with `NOT` belongs to what is
+                // just before, `a LIKE b NOT LIKE c` ends with `b NOT LIKE c`.
+                while self.engine == Engine::MariaDb
+                    && self.is_word(0, "NOT")
+                    && let Some(infix) = self.infix(&pattern)
+                    && self.grow()
+                {
+                    pattern = self.apply(pattern, infix);
+                }
+                let pattern = Box::new(pattern);
                 let escape = self
                     .accept("ESCAPE")
                     .then(|| Box::new(self.expression_from(level + 1)));
@@ -1187,24 +1224,21 @@ impl Parser<'_> {
                 right: Box::new(self.expression_from(level + 1)),
             };
         }
-        let test = match self.accept_any(&["NULL", "TRUE", "FALSE", "UNKNOWN"]) {
+        let value = self.at;
+        let word = self.accept_any(&["NULL", "TRUE", "FALSE", "UNKNOWN"]);
+        // SQLite: `a IS NULL + 1` is `a IS (NULL + 1)`.
+        if self.engine == Engine::Sqlite && word.is_some() && self.binds_tighter(&operand, level) {
+            self.at = value;
+            return self.same_value(operand, negated, at, level);
+        }
+        let test = match word {
             Some("NULL") => IsTest::Null,
             Some("TRUE") => IsTest::True,
             Some("FALSE") => IsTest::False,
             Some(_) => IsTest::Unknown,
             // SQLite compares any two values.
             None if self.engine == Engine::Sqlite => {
-                let at = Span::new(at.start, self.after_last().end);
-                return ExprKind::Binary {
-                    operator: if negated {
-                        B::NullSafeNotEqual
-                    } else {
-                        B::NullSafeEqual
-                    },
-                    at,
-                    left: operand,
-                    right: Box::new(self.expression_from(level + 1)),
-                };
+                return self.same_value(operand, negated, at, level);
             }
             None if self.engine == Engine::Postgresql => {
                 const WORDS: &[&str] = &[
@@ -1242,13 +1276,43 @@ impl Parser<'_> {
         }
     }
 
+    /// `a IS b`, `a IS NOT b` (SQLite), once `IS NOT` is read.
+    fn same_value(&mut self, left: Box<Expr>, negated: bool, at: Span, level: u8) -> ExprKind {
+        ExprKind::Binary {
+            operator: if negated {
+                B::NullSafeNotEqual
+            } else {
+                B::NullSafeEqual
+            },
+            at: Span::new(at.start, self.after_last().end),
+            left,
+            right: Box::new(self.expression_from(level + 1)),
+        }
+    }
+
+    /// Does the next operator bind tighter than `level`?
+    fn binds_tighter(&self, left: &Expr, level: u8) -> bool {
+        self.infix(left).is_some_and(|infix| infix.level > level)
+    }
+
     /// What `IN` looks into.
     fn in_list(&mut self, level: u8) -> InList {
         if self.parenthesis_opens_query(0) {
             return InList::Query(Box::new(self.parenthesized_query()));
         }
         if self.is_symbol(0, "(") {
-            return InList::Values(self.expression_list());
+            let start = self.at;
+            let values = self.expression_list();
+            let list = missing(self.here());
+            // ClickHouse: `a IN (1, 2) - b` looks into `(1, 2) - b`.
+            if self.engine != Engine::Clickhouse || !self.binds_tighter(&list, level) {
+                return InList::Values(values);
+            }
+            let list = Expr {
+                span: self.span_from(start),
+                kind: ExprKind::Row(values),
+            };
+            return InList::Expr(Box::new(self.climb_from(list, level + 1)));
         }
         if self.engine.is_mysql_family() || self.engine == Engine::Postgresql {
             self.expected("(");
@@ -1315,7 +1379,7 @@ impl Parser<'_> {
                 operator: B::JsonGet,
                 at,
                 left,
-                right: Box::new(self.expression_from(level + 1)),
+                right: Box::new(self.arrow_body()),
             };
         }
         let Some(parameters) = parameters else {
@@ -1325,10 +1389,31 @@ impl Parser<'_> {
             ));
             return left.kind;
         };
+        let body = if self.engine == Engine::Duckdb {
+            self.arrow_body()
+        } else {
+            self.expression_from(level)
+        };
         ExprKind::Lambda {
             parameters,
-            body: Box::new(self.expression_from(level)),
+            body: Box::new(body),
         }
+    }
+
+    /// What follows `->` in DuckDB: all that comes, up to another arrow.
+    /// `a -> b = c` is `a -> (b = c)`.
+    fn arrow_body(&mut self) -> Expr {
+        let mut body = self.expression_from(self.levels().arrow + 1);
+        while let Some(infix) = self.infix(&body)
+            && !matches!(
+                infix.operator,
+                Operator::Arrow | Operator::Binary(B::JsonGetText)
+            )
+            && self.grow()
+        {
+            body = self.apply(body, infix);
+        }
+        body
     }
 
     /// Is the arrow just read in the arguments of a function of DuckDB that

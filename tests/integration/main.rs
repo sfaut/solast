@@ -3,6 +3,7 @@
 mod common;
 mod edit;
 mod lexer;
+mod priorities;
 mod query;
 mod readme;
 mod script;
