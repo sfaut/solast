@@ -423,6 +423,85 @@ assert!(script.write_for(postgresql).is_err());
 
 The spelling changes: quotes, operators, casts, limits. The names of the functions and of the types stay as they are.
 
+## Use in WebAssembly
+
+Solast runs in a page, without a server. This module writes a query of MySQL for PostgreSQL (`examples/wasm.rs`):
+
+```rust
+use std::cell::RefCell;
+
+use solast::{Dialect, Engine, Script};
+
+thread_local! {
+    /// Text exchanged with JavaScript, in UTF-8.
+    static TEXT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Makes room for a text of `length` bytes, and gives its address.
+#[unsafe(no_mangle)]
+pub extern "C" fn reserve(length: usize) -> *mut u8 {
+    TEXT.with_borrow_mut(|text| {
+        *text = vec![0; length];
+        text.as_mut_ptr()
+    })
+}
+
+/// Puts the query for PostgreSQL in place of that for MySQL, and gives its
+/// length; 0 when PostgreSQL has no equal spelling.
+#[unsafe(no_mangle)]
+pub extern "C" fn translate() -> usize {
+    TEXT.with_borrow_mut(|text| {
+        let query = String::from_utf8_lossy(text);
+        let written = Script::new(&query, Dialect::latest(Engine::MySql))
+            .write_for(Dialect::latest(Engine::Postgresql))
+            .map_or_else(|_| String::new(), |edited| edited.text);
+        *text = written.into_bytes();
+        text.len()
+    })
+}
+
+/// Address of the text.
+#[unsafe(no_mangle)]
+pub extern "C" fn address() -> *const u8 {
+    TEXT.with_borrow(|text| text.as_ptr())
+}
+```
+
+It is a library of the type `cdylib`. Built from this repository:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown --example wasm
+```
+
+JavaScript writes the query in the memory of the module, and reads the answer there. Here, with Node (`node examples/wasm.mjs`):
+
+```js
+import { readFile } from 'node:fs/promises'
+
+const file = 'target/wasm32-unknown-unknown/release/examples/wasm.wasm'
+const { instance } = await WebAssembly.instantiate(await readFile(file))
+const { memory, reserve, translate, address } = instance.exports
+
+function toPostgresql(query) {
+  const bytes = new TextEncoder().encode(query)
+  const start = reserve(bytes.length)
+  new Uint8Array(memory.buffer, start, bytes.length).set(bytes)
+  const length = translate()
+  return new TextDecoder().decode(new Uint8Array(memory.buffer, address(), length))
+}
+
+console.log(toPostgresql('SELECT `title` FROM book LIMIT 5, 10'))
+```
+
+It shows:
+
+```text
+SELECT "title" FROM book LIMIT 10 OFFSET 5
+```
+
+In a browser, `WebAssembly.instantiateStreaming(fetch(url))` takes the place of the reading of the file.
+
 ## Versions
 
 | Engine     | From   | To          |
