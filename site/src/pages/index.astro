@@ -1,0 +1,124 @@
+---
+/**
+ * The home page: what Solast does, on one page, with its own look. The manual is drawn by
+ * Starlight.
+ */
+import '@fontsource-variable/mona-sans/standard.css'
+import '@fontsource-variable/geist-mono/index.css'
+import '../styles/theme.css'
+import '../styles/home.css'
+
+import cargo from '../../../Cargo.toml?raw'
+import Change from '../components/home/Change.astro'
+import Engines from '../components/home/Engines.astro'
+import Origin from '../components/home/Origin.astro'
+import Translate from '../components/home/Translate.astro'
+import Prisme from '../components/Prisme.astro'
+import Reader from '../components/Reader.astro'
+import Terminal from '../components/Terminal.astro'
+import ThemeSelect from '../components/ThemeSelect.astro'
+
+const version = /^version = "(.*)"$/m.exec(cargo)![1]
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const title = 'Solast: your SQL in, its tree out'
+const description =
+  'A SQL parser in Rust for MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse, version by version.'
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={Astro.url} />
+    <link rel="canonical" href={Astro.url} />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <script is:inline>
+      // The mode kept by the manual, before anything is drawn.
+      {
+        let mode = ''
+        try {
+          mode = localStorage.getItem('starlight-theme')
+        } catch {
+          // A page without storage follows the system.
+        }
+        const system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.theme = mode || system
+      }
+    </script>
+  </head>
+  <body>
+    <div class="stage">
+      <header class="room">
+        <div class="names">
+          <strong translate="no">Solast</strong>
+          <a href="https://github.com/sfaut/prisme">
+            by <Prisme />
+          </a>
+        </div>
+        <nav aria-label="Site">
+          <a href={`${base}/quick-start/`}>Documentation</a>
+          <a href={`${base}/playground/`}>Playground</a>
+          <a href="#origin">Origin</a>
+        </nav>
+        <ThemeSelect />
+      </header>
+      <div class="room">
+        <div class="opening">
+          <div>
+            <h1>
+              Your SQL in,
+              <br />
+              its tree out.
+            </h1>
+            <p>
+              <span>Solast is a parser in Rust for six engines, version by version.</span>
+              <span>Read a query, change it, or write it for another engine.</span>
+            </p>
+          </div>
+          <div>
+            <div class="get">
+              <h2>In a Rust project</h2>
+              <Terminal command="cargo add --git https://github.com/sfaut/solast" />
+            </div>
+            <div class="go">
+              <a class="first" href={`${base}/quick-start/`}>
+                Quick start
+              </a>
+              <a href={`${base}/playground/`}>Playground</a>
+            </div>
+          </div>
+        </div>
+        <Reader
+          engine="mysql"
+          text={
+            "SELECT title || ' by ' || name\nFROM book\nJOIN author ON author.id = author_id\nWHERE year > 1950 -- the modern ones"
+          }
+        />
+      </div>
+    </div>
+    <main>
+      <Origin />
+      <Engines />
+      <Change />
+      <Translate />
+    </main>
+    <footer>
+      <div class="room">
+        <span>Solast {version}, MIT license</span>
+        <nav aria-label="Solast elsewhere">
+          <a href="https://github.com/sfaut/solast">Source code</a>
+          <a href="https://github.com/sfaut/solast/blob/master/docs/CHANGELOG.md">Changelog</a>
+        </nav>
+        <a class="for" href="https://github.com/sfaut/prisme">
+          Born in <Prisme />
+        </a>
+      </div>
+    </footer>
+  </body>
+</html>

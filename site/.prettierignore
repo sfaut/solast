@@ -1,0 +1,6 @@
+dist/
+.astro/
+wasm/target/
+package-lock.json
+public/
+src/examples/

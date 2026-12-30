@@ -1,0 +1,98 @@
+---
+/**
+ * "The same characters, another meaning": what one text becomes in each engine, as Solast reads it
+ * when the page is built.
+ */
+import { read } from '../../parser/built.ts'
+import { type Engine, ENGINES } from '../../parser/parser.ts'
+
+const TEXTS = [
+  { text: 'SELECT a || b', of: 'Logical' },
+  { text: 'SELECT "title"', of: 'Expr' },
+  { text: 'SELECT a ^ b', of: 'Binary' },
+]
+const WORDS: Record<string, string> = {
+  'Logical Or': 'a or b, a condition',
+  'Logical Concat': 'a and b joined, a text',
+  Literal: 'a text',
+  Column: 'a column',
+  'Binary Power': 'a to the power of b',
+  'Binary BitXor': 'an exclusive or, bit by bit',
+}
+/** What the first value of a text is, or its refusal. */
+function meaning(engine: Engine, text: string): string {
+  const [statement] = read(text, { engine }).statements
+  if (statement!.errors.length > 0) return 'refused'
+  const kind = statement!.nodes.find(({ name }) => name.startsWith('Expr::'))!.name.slice(6)
+  const words = WORDS[kind]
+  if (words === undefined) throw new Error(`No words for ${kind}`)
+  return words
+}
+---
+
+<section id="engines" aria-labelledby="same">
+  <div class="room">
+    <div class="head">
+      <h2 id="same">The same characters, another meaning</h2>
+      <p>Each engine has its own rules, and Solast reads a text with those of its engine.</p>
+    </div>
+    <div class="table" role="region" aria-labelledby="same" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            {TEXTS.map(({ text }) => (
+              <th scope="col">
+                <code>{text.replace('SELECT ', '')}</code>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(ENGINES).map(([engine, name]) => (
+            <tr>
+              <th scope="row">{name}</th>
+              {TEXTS.map(({ text }) => (
+                <td>{meaning(engine as Engine, text)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<style>
+  .table {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  :is(th, td) {
+    padding: 0.625rem 1.5rem 0.625rem 0;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: 650;
+  }
+
+  code {
+    font-family: var(--__sl-font-mono);
+    font-size: 1.125rem;
+  }
+
+  @media (max-width: 40rem) {
+    :is(th, td) {
+      padding-inline-end: 0.75rem;
+      font-size: 0.9375rem;
+    }
+  }
+</style>

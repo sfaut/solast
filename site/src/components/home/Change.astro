@@ -1,0 +1,74 @@
+---
+/**
+ * "Change a query, keep its text": a query before and after, by Solast when the page is built.
+ */
+import { Code } from '@astrojs/starlight/components'
+
+import { read } from '../../parser/built.ts'
+
+const before = `select title, year -- as on the shelf
+from Book
+where year > 1950   /* the modern ones */
+order by title; -- for the window`
+const after = read(before, { engine: 'postgresql' }).limited
+---
+
+<section id="change" aria-labelledby="keep">
+  <div class="room">
+    <div class="head">
+      <h2 id="keep">Change a query, keep its text</h2>
+      <p>One limit is added. The case, the spaces and the comments are those of its author.</p>
+    </div>
+    <div class="pair">
+      <div>
+        <h3>Before</h3>
+        <Code code={before} lang="sql" />
+      </div>
+      <div>
+        <h3>
+          After <code>set_limit(query, 100)</code>
+        </h3>
+        <Code code={after} lang="sql" mark={['LIMIT 100']} />
+      </div>
+    </div>
+    <p>
+      <a href="/solast/edit/">Every way to change a query</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 2.5rem;
+  }
+
+  .pair > div {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+
+  h3 code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  @media (max-width: 62rem) {
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

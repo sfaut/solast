@@ -1,0 +1,364 @@
+---
+/**
+ * A text and its tree, read in the page by Solast itself. A node under the pointer lights its place
+ * in the text.
+ */
+import { read } from '../parser/built.ts'
+import type { Engine } from '../parser/parser.ts'
+import { findingsHtml, treeHtml, writtenHtml } from '../parser/shown.ts'
+import Dialect from './Dialect.astro'
+
+interface Props {
+  /** Engine chosen at first. */
+  engine: Engine
+  /** Text at first. */
+  text: string
+  /** Engine to write the text for: the versions are asked too, and the text can be shared. */
+  target?: Engine
+}
+
+const { engine, text, target } = Astro.props
+const answer = read(text, { engine }, target ? [{ engine: target }] : [])
+---
+
+<div class="reader not-content" data-reader>
+  <Dialect name="from" title="Read as" {engine} version={target !== undefined} />
+  <div class="both">
+    <div class="side">
+      <div class="writing">
+        <pre aria-hidden="true" data-lit>{text}</pre>
+        <textarea
+          aria-label="SQL"
+          spellcheck="false"
+          autocapitalize="off"
+          data-text
+        >{text}</textarea>
+      </div>
+      <dl class="findings" data-findings set:html={findingsHtml(answer, text)} />
+    </div>
+    <ol class="tree" aria-label="Tree" data-tree set:html={treeHtml(answer, text)} />
+  </div>
+  {target && (
+    <section class="output" aria-label="For another engine">
+      <Dialect name="to" title="Write for" engine={target} version />
+      <div class="written" data-written set:html={writtenHtml(answer)} />
+      <div class="actions">
+        <button type="button" data-copy="text">
+          Copy the SQL
+        </button>
+        <button type="button" data-copy="link">
+          Copy the link
+        </button>
+        <span role="status" data-copied></span>
+      </div>
+    </section>
+  )}
+</div>
+
+<script>
+  import { createParser, type Engine, type Parser, type Target } from '../parser/parser.ts'
+  import { findingsHtml, treeHtml, writtenHtml } from '../parser/shown.ts'
+
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  const module = async () => {
+    const answer = await fetch(`${base}/solast.wasm`)
+    return createParser(await answer.arrayBuffer())
+  }
+
+  function start(part: HTMLElement, read: Parser) {
+    const find = <Found extends HTMLElement>(selector: string) =>
+      part.querySelector<Found>(selector)
+    const area = find<HTMLTextAreaElement>('[data-text]')!
+    const lit = find('[data-lit]')!
+    const tree = find('[data-tree]')!
+    const written = find('[data-written]')
+    const copied = find('[data-copied]')
+
+    const chosen = (name: string): Target => ({
+      engine: find<HTMLInputElement>(`[name=${name}]:checked`)!.value as Engine,
+      version: find<HTMLInputElement>(`[name=${name}-version]`)?.value.trim() ?? '',
+    })
+
+    /** Shows the text under the one that is typed, with a part of it lit. */
+    function light(from = 0, to = 0) {
+      const mark = document.createElement('mark')
+      mark.textContent = area.value.slice(from, to)
+      lit.replaceChildren(area.value.slice(0, from), mark, `${area.value.slice(to)}\n`)
+    }
+
+    function show() {
+      const answer = read(area.value, chosen('from'), written ? [chosen('to')] : [])
+      tree.innerHTML = treeHtml(answer, area.value)
+      find('[data-findings]')!.innerHTML = findingsHtml(answer, area.value)
+      if (written) {
+        written.innerHTML = writtenHtml(answer)
+        find<HTMLButtonElement>('[data-copy=text]')!.disabled = answer.written[0]!.text === null
+        copied!.textContent = ''
+      }
+      light()
+    }
+
+    /** Address of the page with what it shows. What follows `#` is not sent to the server. */
+    function link(): string {
+      const [from, to] = [chosen('from'), chosen('to')]
+      const told = new URLSearchParams({ sql: area.value, from: from.engine, to: to.engine })
+      if (from.version) told.set('from-version', from.version)
+      if (to.version) told.set('to-version', to.version)
+      return `${location.origin}${location.pathname}#${told}`
+    }
+
+    /** Takes what a link shared holds. */
+    function open() {
+      const told = new URLSearchParams(location.hash.slice(1))
+      if (!written || !told.has('sql')) return
+      area.value = told.get('sql')!
+      for (const name of ['from', 'to']) {
+        const inputs = part.querySelectorAll<HTMLInputElement>(`[name=${name}]`)
+        for (const input of inputs) if (input.value === told.get(name)) input.checked = true
+        find<HTMLInputElement>(`[name=${name}-version]`)!.value = told.get(`${name}-version`) ?? ''
+      }
+    }
+
+    // A node of the tree, or a form refused, lights its place.
+    for (const event of ['pointerover', 'focusin']) {
+      part.addEventListener(event, ({ target }) => {
+        const node = (target as HTMLElement).closest<HTMLElement>('[data-start]')
+        if (node) light(Number(node.dataset.start), Number(node.dataset.end))
+      })
+    }
+    for (const event of ['pointerout', 'focusout']) part.addEventListener(event, () => light())
+    part.addEventListener('input', show)
+    part.addEventListener('click', async ({ target }) => {
+      const what = (target as HTMLElement).closest<HTMLElement>('[data-copy]')?.dataset.copy
+      if (!what) return
+      const text = what === 'link' ? link() : written!.textContent!
+      await navigator.clipboard.writeText(text)
+      copied!.textContent = 'Copied'
+    })
+    window.addEventListener('hashchange', () => {
+      open()
+      show()
+    })
+    open()
+    // The browser keeps what was typed when the page is loaded again.
+    show()
+  }
+
+  const parts = document.querySelectorAll<HTMLElement>('[data-reader]')
+  void module().then((read) => parts.forEach((part) => start(part, read)))
+</script>
+
+<style is:global>
+  .reader {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .reader :is(fieldset, dl, dd, ol, ul, pre, p) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    list-style: none;
+  }
+
+  .stage .reader {
+    padding-block-end: 2.5rem;
+  }
+
+  .reader .both {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .reader .side {
+    display: grid;
+    gap: 1rem;
+  }
+
+  /* The text typed stands over the same text, where a part can be lit. */
+  .reader .writing {
+    display: grid;
+    border-radius: 0.625rem;
+    background: #040f0e;
+    color: #eaf3f2;
+  }
+
+  .reader .writing > * {
+    grid-area: 1 / 1;
+    padding: 1.125rem 1.25rem;
+    border: 0;
+    background: none;
+    font: 0.9375rem / 1.7 var(--__sl-font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .reader .writing pre {
+    min-height: 9.5rem;
+    color: transparent;
+  }
+
+  .reader textarea {
+    width: 100%;
+    margin: 0;
+    border-radius: inherit;
+    color: inherit;
+    field-sizing: content;
+    resize: none;
+  }
+
+  .reader mark {
+    border-radius: 0.1875rem;
+    background: #f3d45766;
+    color: transparent;
+  }
+
+  .reader .findings {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.25rem 1.25rem;
+    font-size: 0.9375rem;
+  }
+
+  .reader dt {
+    color: var(--reader-quiet);
+  }
+
+  .reader code {
+    padding: 0;
+    background: none;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.9375em;
+  }
+
+  .reader .wrong span {
+    display: block;
+    color: var(--reader-wrong);
+  }
+
+  /* A node stands under the one that holds it. */
+  .reader .tree {
+    display: grid;
+    padding-block: 0.25rem;
+  }
+
+  .reader .tree button {
+    width: 100%;
+  }
+
+  .reader .tree li {
+    padding-inline-start: calc(var(--depth) * 1.125rem);
+    background: repeating-linear-gradient(90deg, var(--reader-line) 0 1px, transparent 1px 1.125rem)
+      no-repeat 0.375rem 0 / calc(var(--depth) * 1.125rem) 100%;
+  }
+
+  .reader li button {
+    padding: 0.125rem 0.375rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: default;
+  }
+
+  .reader li button:is(:hover, :focus-visible) {
+    background: var(--reader-tint);
+  }
+
+  .reader li b {
+    font-weight: 650;
+  }
+
+  .reader li code {
+    padding-inline-start: 0.375rem;
+    color: var(--reader-quiet);
+  }
+
+  .reader .table b {
+    color: var(--reader-table);
+  }
+
+  .reader .expr b {
+    color: var(--reader-expr);
+  }
+
+  .reader .output {
+    display: grid;
+    gap: 1rem;
+    padding-block-start: 1.5rem;
+  }
+
+  .reader .written {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1.125rem 1.25rem;
+    border-radius: 0.625rem;
+    background: #040f0e;
+    color: #eaf3f2;
+  }
+
+  .reader .written pre {
+    font: 0.9375rem / 1.7 var(--__sl-font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .reader .written p,
+  .reader .written button {
+    color: #f4b0af;
+  }
+
+  .reader .written ul,
+  .reader .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .reader .written li {
+    padding: 0;
+  }
+
+  .reader .written li button {
+    background: #0c3130;
+  }
+
+  .reader .written li code {
+    padding: 0;
+    color: inherit;
+  }
+
+  .reader .actions button {
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: var(--reader-tint);
+    color: inherit;
+    font: 600 0.9375rem var(--__sl-font);
+    cursor: pointer;
+  }
+
+  .reader .actions button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .reader .actions button:focus-visible {
+    outline: 3px solid var(--reader-focus);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 48rem) {
+    .reader .both {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

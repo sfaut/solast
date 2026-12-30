@@ -1,0 +1,85 @@
+---
+/**
+ * "The same query elsewhere": a query of MySQL for the five other engines, by Solast when the page
+ * is built.
+ */
+import { Code } from '@astrojs/starlight/components'
+
+import { writtenElsewhere } from '../../parser/built.ts'
+import { ENGINES } from '../../parser/parser.ts'
+
+const text = 'SELECT `rank`, a <=> b\nFROM book\nWHERE signed && year DIV 100 = 19\nLIMIT 5, 10'
+const written = writtenElsewhere(text, 'mysql')
+---
+
+<section id="translate" aria-labelledby="elsewhere">
+  <div class="room">
+    <div class="head">
+      <h2 id="elsewhere">The same query elsewhere, or a clear no</h2>
+      <p>
+        Solast writes a query as another engine spells it. What this engine does not have is
+        refused, with its place, and never replaced by something close.
+      </p>
+    </div>
+    <ul>
+      <li>
+        <h3>{ENGINES.mysql}, at first</h3>
+        <Code code={text} lang="sql" />
+      </li>
+      {written.map((one) => (
+        <li>
+          <h3>{ENGINES[one.engine]}</h3>
+          {one.text === null ? (
+            <p class="no">
+              No equal for{' '}
+              {one.refused.map(({ what }) => (
+                <code>{what}</code>
+              ))}
+            </p>
+          ) : (
+            <Code code={one.text} lang="sql" />
+          )}
+        </li>
+      ))}
+    </ul>
+    <p>
+      <a href="/solast/translate/">What is written, and what is refused</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(27rem, 100%), 1fr));
+    gap: 1.75rem 2rem;
+  }
+
+  li {
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+
+  .no {
+    padding: 1.125rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+  }
+
+  .no code {
+    font-family: var(--__sl-font-mono);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+</style>

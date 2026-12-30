@@ -1,0 +1,32 @@
+---
+title: Change a query
+description: Change a part of a query, and keep the rest as it was written.
+---
+
+import Example from '../../components/Example.astro'
+
+`Edit` collects the changes of a text, and `finish` makes them all at once. What is not changed stays as it was: the case, the spaces, the comments.
+
+## Limit the rows
+
+`set_limit` adds a limit, or replaces the one there is. What the query skips stays.
+
+<Example file="limit.rs" mark={['set_limit(query, 100)']} />
+
+## Change any part
+
+`insert`, `replace` and `remove` take a place in the text. The `span` of a node is one.
+
+<Example file="condition.rs" mark={['edit.insert']} />
+
+## Put a query in place of a table
+
+`add_cte` adds a common table expression before those of the query.
+
+<Example file="cte.rs" mark={['add_cte']} />
+
+## Go back to the first text
+
+A server tells its errors in the text that it received. `origin` gives the place in the first one.
+
+<Example file="origin.rs" mark={['edited.origin(37)']} />

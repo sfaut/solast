@@ -1,0 +1,35 @@
+---
+title: Quick start
+description: Add Solast to a Rust project, and read a first query.
+---
+
+import Example from '../../components/Example.astro'
+import Terminal from '../../components/Terminal.astro'
+
+A few lines give the tree of a query.
+
+## Add it to a project
+
+Solast is taken from its repository for now. In the folder of your project:
+
+<Terminal command="cargo add --git https://github.com/sfaut/solast" />
+
+It needs Rust 1.88 or later, and brings no other crate with it.
+
+## Read a query
+
+<Example file="quick-start.rs" />
+
+Three things make it:
+
+- **`Dialect`**, the engine and its version: `latest` takes the latest one known, [`parse`](/solast/versions/) the one you give.
+- **`Script`**, the text cut into statements.
+- **`statements`**, each one with its tree and its errors.
+
+A text is never rejected. What is wrong is in `errors`, and the tree holds all that could be read.
+
+## Next
+
+- [Go through the tree](/solast/tree/).
+- [Find the tables of a query](/solast/tables/).
+- [Change a query](/solast/edit/) without losing its comments.

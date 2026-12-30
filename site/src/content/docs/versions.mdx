@@ -1,0 +1,43 @@
+---
+title: Engines and versions
+description: The engines and the versions that are read, and what happens with the others.
+---
+
+import Example from '../../components/Example.astro'
+
+A `Dialect` is an engine in a version. `Dialect::latest` takes the latest version known, and `Dialect::parse` the one of your server.
+
+<Example file="versions.rs" mark={['Dialect::parse(Engine::MySql, "8.0.18")', 'version_issues']} />
+
+An entry of `version_issues` names the form, its place, and the versions that have it (`bounds`).
+
+## The versions supported
+
+| `Engine`     | From  | To         |
+| ------------ | ----- | ---------- |
+| `MySql`      | 8.0.0 | 26.10.0    |
+| `MariaDb`    | 10.5  | 13.0.2     |
+| `Postgresql` | 12.0  | 19.0       |
+| `Sqlite`     | 3.26  | 3.54.1     |
+| `Duckdb`     | 2.0   | 2.0.1      |
+| `Clickhouse` | 25.3  | 26.12.4.14 |
+
+## Another version
+
+It is accepted, and read with the rules of the nearest version supported. `warning` says so.
+
+<Example file="unsupported.rs" mark={['dialect.warning()']} />
+
+## The settings of a session
+
+Some settings of a server change what a text means.
+
+| Method              | Setting                                                                     |
+| ------------------- | --------------------------------------------------------------------------- |
+| `ansi_quotes`       | `ANSI_QUOTES`, in MySQL and MariaDB: `"a"` is a name                        |
+| `pipes_as_concat`   | `PIPES_AS_CONCAT`, in MySQL and MariaDB: `\|\|` joins two texts             |
+| `backslash_escapes` | `NO_BACKSLASH_ESCAPES`, in MySQL and MariaDB: `\\` is an ordinary character |
+
+In PostgreSQL, `backslash_escapes` follows `standard_conforming_strings`.
+
+<Example file="settings.rs" mark={['.ansi_quotes(true)', '.pipes_as_concat(true)']} />

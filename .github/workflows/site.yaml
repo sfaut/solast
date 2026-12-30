@@ -1,0 +1,54 @@
+# Puts the site online, https://sfaut.github.io/solast/: when the release of a version is made
+# public, so that the manual tells what this version does, or by hand, to correct a page between two versions.
+#
+# The site reads SQL with the sources of the commit it is built from. GitHub Pages must take it from
+# "GitHub Actions" (Settings > Pages), and its environment `github-pages` must let the tags `v*`
+# deploy (Settings > Environments): a release runs on its tag.
+# https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+
+name: Site
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time; one that has started goes to its end.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The pages run the package itself, compiled to WebAssembly.
+      - run: rustup target add wasm32-unknown-unknown
+      - run: npm ci && npm run wasm && npm run type-check && npm run build
+        working-directory: site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    name: Put online
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

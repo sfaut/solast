@@ -17,6 +17,7 @@ keywords/        words of each engine, with their versions; build.rs makes Rust 
 examples/        tree (shows the tree of a text), write (writes it for another engine), wasm (module for a page, and its JavaScript)
 tests/fixtures/  reference texts: commands.sql (every command), forms.sql (forms inside the queries)
 tests/integration/
+tests/site.rs    runs the examples of the site
 site/            the site
 ```
 
@@ -42,6 +43,37 @@ A server can read a text without running it: with a last `)` added, it reads the
 ## Adding an engine
 
 Its reference file first (`tests/fixtures/<engine>/commands.sql`), run on its servers; then its variant of `Engine` with its versions, its words (`keywords/`), its lexical rules, its priorities (`parser/precedence.rs`), its commands (`parser/commands.rs`), then what the tests refuse. An engine is always one of its own, even when it is close to another one.
+
+## The site
+
+[sfaut.github.io/solast](https://sfaut.github.io/solast/) is made with [Astro](https://astro.build/) and [Starlight](https://starlight.astro.build/), in `site/`, as that of [Abscisse](https://github.com/sfaut/abscisse), whose look it shares. Nothing runs on a server: the build writes files.
+
+```
+site/
+  wasm/              the package for the pages: a text in, a JSON answer out
+  astro.config.ts    the menu
+  src/content/docs/  the pages of the manual
+  src/examples/      their examples, whole programs that tests/site.rs runs
+  src/components/    Reader (a text and its tree, in the home page and the playground), home/ (parts of the home page)
+  src/parser/        the module of wasm/ in JavaScript, and what a page shows of its answer
+  src/markdown/      each page in Markdown, and llms.txt
+  src/styles/        colors (theme.css), manual, home page
+```
+
+After `npm install` and `rustup target add wasm32-unknown-unknown`, in `site/`:
+
+```
+npm run wasm         # the package compiled for the pages: first, and after a change of src/
+npm run dev          # http://localhost:4321/solast/
+npm run format       # Prettier
+npm run type-check
+npm run build        # site/dist/
+npm run preview      # what the build wrote, search included
+```
+
+What the pages show of a tree, of an error or of a translation is given by the package when the site is built, or in the page: never written by hand. A page added takes its place in the menu, and an example its line in `tests/site.rs`. A page changed is looked at by day, by night and at the width of a phone.
+
+`.github/workflows/site.yaml` puts it online when the release of a version is made public, or by hand (**Actions > Site > Run workflow**).
 
 ## Checks
 

@@ -1,0 +1,84 @@
+---
+/**
+ * A command to run in a terminal, or an address, with its copy button.
+ */
+interface Props {
+  /** Command, without its prompt. */
+  command: string
+  /** An address, which no prompt comes before. */
+  address?: boolean
+}
+
+const { command, address = false } = Astro.props
+---
+
+<div class="terminal not-content">
+  {!address && <span aria-hidden="true">$</span>}
+  <code>{command}</code>
+  <button type="button" aria-label={address ? 'Copy the address' : 'Copy the command'} data-copy>
+    Copy
+  </button>
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    button.addEventListener('click', async () => {
+      const code = button.previousElementSibling!
+      // Where copying is refused, the command is selected, ready to be copied.
+      try {
+        await navigator.clipboard.writeText(code.textContent)
+        button.textContent = 'Copied'
+      } catch {
+        getSelection()?.selectAllChildren(code)
+        button.textContent = 'Selected'
+      }
+      setTimeout(() => (button.textContent = 'Copy'), 1600)
+    })
+  }
+</script>
+
+<style>
+  .terminal {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.375rem 0.375rem 0.375rem 1.25rem;
+    border-radius: 0.625rem;
+    background: #040f0e;
+    color: #eaf3f2;
+    font-family: var(--__sl-font-mono);
+    font-size: 0.875rem;
+  }
+
+  span {
+    color: #a2bebc;
+  }
+
+  code {
+    flex: 1;
+    font-family: inherit;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    min-width: 5rem;
+    min-height: 2.25rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: #114b49;
+    color: inherit;
+    font-family: var(--__sl-font);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #215d5b;
+  }
+
+  button:focus-visible {
+    outline: 3px solid #649ee4;
+    outline-offset: 2px;
+  }
+</style>

@@ -8,6 +8,8 @@ A SQL parser for MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse, vers
 - **Never a global failure**: a wrong text gives the tree of what is right, and its errors with their positions.
 - **No dependency.** `serde` is an option.
 
+[Documentation](https://sfaut.github.io/solast/) and [playground](https://sfaut.github.io/solast/playground/), to try it in your browser.
+
 ## Install
 
 Solast is not on crates.io yet. From its repository:

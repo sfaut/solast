@@ -1,0 +1,29 @@
+---
+title: In a page
+description: Compile Solast to WebAssembly, and call it from JavaScript.
+---
+
+import { Code } from '@astrojs/starlight/components'
+import Terminal from '../../components/Terminal.astro'
+import module from '../../../../examples/wasm.rs?raw'
+import script from '../../../../examples/wasm.mjs?raw'
+
+Solast compiles to WebAssembly, and runs in a browser without a server. The [playground](/solast/playground/) does so.
+
+## The module
+
+A page and a module exchange numbers alone. A text goes through the memory that they share.
+
+<Code code={module} lang="rust" title="examples/wasm.rs" />
+
+It is compiled by Cargo, once its target is added with `rustup target add wasm32-unknown-unknown`:
+
+<Terminal command="cargo build --release --target wasm32-unknown-unknown --example wasm" />
+
+## The script
+
+It writes the query in the memory, calls the module, and reads the answer there.
+
+<Code code={script} lang="js" title="examples/wasm.mjs" />
+
+In a page, `fetch` takes the place of `readFile`.

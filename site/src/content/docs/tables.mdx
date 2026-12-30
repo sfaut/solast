@@ -1,0 +1,21 @@
+---
+title: Tables
+description: Find the tables that a statement reads, and those that it writes.
+---
+
+import Example from '../../components/Example.astro'
+
+`tables` gives the names of the tables that a statement reads and writes, wherever they are: joins, subqueries, common table expressions.
+
+<Example file="tables.rs" mark={['.tables()', '"loan", "reader"', '"archive.reminder"']} />
+
+## What counts as a table
+
+- A common table expression is none: the tables that it reads are.
+- A name follows the scopes of SQL: outside the query that defines it, `late` would be a table again.
+- A table read twice is given twice, with both places.
+- The names of a statement that is not recognised are given as both read and written.
+
+## The names
+
+A `Name` has its `parts`: the schema, then the table. `is` tells whether it is a given name alone, in any case, `values` gives the parts without their quotes, and `span` its place in the text.

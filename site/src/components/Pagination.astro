@@ -1,0 +1,58 @@
+---
+/**
+ * The pages before and after this one, at the two ends of a line.
+ */
+const { prev, next } = Astro.locals.starlightRoute.pagination
+---
+
+{(prev || next) && (
+  <nav class="print:hidden" aria-label="Previous and next pages">
+    {prev && (
+      <a rel="prev" href={prev.href}>
+        <span>Previous</span>
+        {prev.label}
+      </a>
+    )}
+    {next && (
+      <a rel="next" href={next.href}>
+        <span>Next</span>
+        {next.label}
+      </a>
+    )}
+  </nav>
+)}
+
+<style>
+  nav {
+    --line: 1px solid var(--sl-color-gray-4);
+    display: flex;
+    border-block-start: var(--line);
+  }
+
+  a {
+    display: grid;
+    padding-block-start: 0.75rem;
+    color: var(--sl-color-white);
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    /* The mark, at the end of the line. */
+    background: linear-gradient(var(--sl-color-gray-4) 0 0) no-repeat 0 0 / 1px 0.5rem;
+  }
+
+  [rel='next'] {
+    margin-inline-start: auto;
+    text-align: end;
+    background-position: 100% 0;
+  }
+
+  span {
+    color: var(--sl-color-gray-3);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  a:hover {
+    color: var(--sl-color-text-accent);
+  }
+</style>
