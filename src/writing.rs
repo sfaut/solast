@@ -1,0 +1,496 @@
+//! Writing of a text for another dialect: the same forms, spelled as the
+//! target spells them (`` `a` `` becomes `"a"`, `LIMIT 5, 10` becomes `LIMIT
+//! 10 OFFSET 5`).
+//!
+//! A form that the target does not have is an error, never replaced by
+//! another one, which is a decision of whoever translates: `forms.rs` says
+//! who has what. Then the new text, read in the target, must give the same
+//! tree (`outline`): a priority that differs, a word read another way are
+//! errors too. The comments, the case and the spaces stay.
+
+use crate::dialect::{Dialect, Engine};
+use crate::edit::{Edit, Edited, quote_name};
+use crate::forms::missing;
+use crate::outline::outline;
+use crate::script::Script;
+use crate::token::{Span, StringKind, TokenKind};
+use crate::tree::{
+    BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Ident, Limit, LimitForm, Literal,
+    LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind, UnaryOperator,
+};
+
+use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+
+/// Form that the target does not have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Unsupported {
+    /// Its position in the first text.
+    pub span: Span,
+    /// The form, as it is written.
+    pub what: String,
+}
+
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "not written the same way in the target: {}", self.what)
+    }
+}
+
+impl std::error::Error for Unsupported {}
+
+impl Dialect {
+    /// A name between the quotes of the engine.
+    pub fn quote_name(self, name: &str) -> String {
+        quote_name(self.engine(), name)
+    }
+
+    /// A string of the engine.
+    pub fn quote_string(self, value: &str) -> String {
+        let value = if self.lexical_rules().backslash_escapes {
+            value.replace('\\', "\\\\")
+        } else {
+            value.to_string()
+        };
+        format!("'{}'", value.replace('\'', "''"))
+    }
+}
+
+impl Script<'_> {
+    /// The text written for another dialect.
+    ///
+    /// Only the spelling changes, not what the server does with it: the
+    /// functions, the types and the NULLs are those of the first text.
+    ///
+    /// # Errors
+    ///
+    /// Returns the forms that the target does not have, or reads another
+    /// way.
+    pub fn write_for(&self, target: Dialect) -> Result<Edited, Vec<Unsupported>> {
+        let mut writer = Writer {
+            script: self,
+            source: self.dialect(),
+            target,
+            edit: Edit::new(self),
+            unsupported: Vec::new(),
+        };
+        let statements = self.statements();
+        let other = target.engine() != self.dialect().engine();
+        for statement in &statements {
+            for error in &statement.errors {
+                writer.refuse(error.span);
+            }
+            if other {
+                writer.statement(&statement.tree);
+            }
+        }
+        if other {
+            writer.tokens();
+        }
+        if !writer.unsupported.is_empty() {
+            return Err(writer.unsupported);
+        }
+        let edited = writer.edit.finish();
+        let trees: Vec<&Statement> = statements.iter().map(|statement| &statement.tree).collect();
+        self.check(&edited, &trees, target)?;
+        Ok(edited)
+    }
+
+    /// Reads the new text again: same trees, no error.
+    fn check(
+        &self,
+        edited: &Edited,
+        trees: &[&Statement],
+        target: Dialect,
+    ) -> Result<(), Vec<Unsupported>> {
+        let written = Script::new(&edited.text, target);
+        let read = written.statements();
+        let form = |span: Span| Unsupported {
+            span,
+            what: span.of(self.text()).to_string(),
+        };
+        let mut unsupported: Vec<Unsupported> = Vec::new();
+        for statement in &read {
+            let errors = statement.errors.iter().map(|error| error.span);
+            let issues = statement.version_issues.iter().map(|issue| issue.span);
+            for span in errors.chain(issues) {
+                let start = edited.origin(span.start);
+                unsupported.push(form(Span::new(start, edited.origin(span.end).max(start))));
+            }
+        }
+        if !unsupported.is_empty() {
+            return Err(unsupported);
+        }
+        // The first node that reads another way.
+        for (before, after) in trees.iter().zip(&read) {
+            let (before, after) = (outline(before), outline(&after.tree));
+            let same = before
+                .iter()
+                .zip(&after)
+                .take_while(|(a, b)| a.0 == b.0)
+                .count();
+            if same < before.len().max(after.len()) {
+                let node = before.get(same).or(before.last());
+                return Err(node.map(|(_, span)| form(*span)).into_iter().collect());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Writes the nodes that the target spells another way.
+struct Writer<'a> {
+    script: &'a Script<'a>,
+    source: Dialect,
+    target: Dialect,
+    edit: Edit<'a>,
+    unsupported: Vec<Unsupported>,
+}
+
+impl<'a> Writer<'a> {
+    fn refuse(&mut self, span: Span) {
+        self.unsupported.push(Unsupported {
+            span,
+            what: span.of(self.script.text()).to_string(),
+        });
+    }
+
+    fn statement(&mut self, statement: &'a Statement) {
+        let known = matches!(
+            statement.kind,
+            StatementKind::Query(_)
+                | StatementKind::Insert(_)
+                | StatementKind::Update(_)
+                | StatementKind::Delete(_)
+                | StatementKind::Merge(_)
+        );
+        // The options of the others are not all in the tree: nothing would
+        // prove that the target reads the same.
+        if !known {
+            return self.refuse(statement.span);
+        }
+        Node::Statement(statement).walk(&mut |node| {
+            if let Some(span) = missing(node, self.target.engine(), self.script.text()) {
+                self.refuse(span);
+            }
+            match node {
+                Node::Expr(expr) => self.expr(expr),
+                Node::Query(query) => self.query(query),
+                Node::Table(table) => self.table(table),
+                Node::Statement(_) => {}
+            }
+            true
+        });
+    }
+
+    // Names.
+
+    /// Writes a name that the target reserves, or that is written as a
+    /// string.
+    fn name(&mut self, ident: &Ident) {
+        let written = ident.span.of(self.script.text());
+        let is_string = ident.quoted
+            && (written.starts_with('\'')
+                || written.starts_with('"') && self.source.lexical_rules().double_quoted_strings);
+        if is_string || !ident.quoted && self.target.is_reserved(&ident.value) {
+            let quoted = self.target.quote_name(&ident.value);
+            self.edit.replace(ident.span, quoted);
+        }
+    }
+
+    fn table(&mut self, table: &Table) {
+        if let TableKind::Name(name) = &table.kind {
+            name.parts.iter().for_each(|part| self.name(part));
+        }
+        if let Some(alias) = &table.alias {
+            alias
+                .name
+                .iter()
+                .chain(&alias.columns)
+                .for_each(|part| self.name(part));
+        }
+    }
+
+    // Queries.
+
+    fn query(&mut self, query: &Query) {
+        for cte in query.with.iter().flat_map(|with| &with.ctes) {
+            self.name(&cte.name);
+            cte.columns.iter().for_each(|column| self.name(column));
+            if let CteBody::Expr(expr) = &cte.body {
+                self.refuse(expr.span);
+            }
+        }
+        if let Body::Select(select) = &query.body {
+            for alias in select.items.iter().filter_map(|item| item.alias.as_ref()) {
+                self.name(alias);
+            }
+        }
+        if let Body::Table(name) = &query.body {
+            name.parts.iter().for_each(|part| self.name(part));
+        }
+        if let Some(limit) = &query.limit {
+            self.limit(limit);
+        }
+    }
+
+    fn limit(&mut self, limit: &Limit) {
+        let engine = self.target.engine();
+        let comma = !matches!(engine, Postgresql | Duckdb);
+        // `FETCH` and `LIMIT ALL` are in the standard, or close to it.
+        let fetch = matches!(engine, MariaDb | Postgresql | Clickhouse);
+        let all = matches!(engine, Postgresql | Duckdb);
+        let text = |expr: &Expr| expr.span.of(self.script.text()).to_string();
+        let written = match (limit.form, &limit.skip, &limit.take) {
+            (LimitForm::Comma, Some(skip), Some(take)) if !comma => {
+                format!("LIMIT {} OFFSET {}", text(take), text(skip))
+            }
+            (LimitForm::Fetch, skip, Some(take))
+                if !fetch && !limit.with_ties && !limit.percent =>
+            {
+                let skip = skip.as_ref().map(|skip| format!(" OFFSET {}", text(skip)));
+                format!("LIMIT {}{}", text(take), skip.unwrap_or_default())
+            }
+            (LimitForm::All, None, _) if !all => String::new(),
+            _ => return,
+        };
+        self.edit.replace(limit.span, written);
+    }
+
+    // Expressions.
+
+    fn expr(&mut self, expr: &'a Expr) {
+        match &expr.kind {
+            ExprKind::Column(name) => name.parts.iter().for_each(|part| self.name(part)),
+            ExprKind::Binary {
+                operator, at, left, ..
+            } => self.binary(*operator, *at, left),
+            ExprKind::Logical { operator, operands } => self.logical(*operator, operands),
+            ExprKind::Unary { operator, operand } => {
+                let sign = Span::new(expr.span.start, operand.span.start);
+                match operator {
+                    UnaryOperator::Not if sign.of(self.script.text()).starts_with('!') => {
+                        self.edit.replace(sign, "NOT ");
+                    }
+                    UnaryOperator::Binary | UnaryOperator::Prior | UnaryOperator::Other
+                        if !self.same_family() =>
+                    {
+                        self.refuse(expr.span);
+                    }
+                    _ => {}
+                }
+            }
+            ExprKind::Cast {
+                form,
+                operand,
+                data_type,
+                extras,
+            } => self.cast(expr, *form, operand, data_type.span, extras.is_empty()),
+            ExprKind::Literal(Literal::String { value, kind }) => {
+                self.string(expr.span, value, *kind);
+            }
+            _ => {}
+        }
+    }
+
+    fn same_family(&self) -> bool {
+        let (source, target) = (self.source.engine(), self.target.engine());
+        source == target || source.is_mysql_family() && target.is_mysql_family()
+    }
+
+    fn binary(&mut self, operator: BinaryOperator, at: Span, left: &Expr) {
+        use BinaryOperator as B;
+        let target = self.target.engine();
+        let mysql = target.is_mysql_family();
+        let spelling = match operator {
+            B::Equal => Some("="),
+            B::NotEqual => Some("<>"),
+            B::Modulo => Some("%"),
+            B::NullSafeEqual => Some(match target {
+                MySql | MariaDb => "<=>",
+                Sqlite => "IS",
+                Postgresql | Duckdb | Clickhouse => "IS NOT DISTINCT FROM",
+            }),
+            B::NullSafeNotEqual => match target {
+                MySql | MariaDb => None,
+                Sqlite => Some("IS NOT"),
+                Postgresql | Duckdb | Clickhouse => Some("IS DISTINCT FROM"),
+            },
+            B::IntegerDivide if mysql || target == Clickhouse => Some("DIV"),
+            B::IntegerDivide => (target == Duckdb).then_some("//"),
+            B::Power => matches!(target, Postgresql | Duckdb).then_some("^"),
+            B::BitXor if mysql => Some("^"),
+            B::BitXor => (target == Postgresql).then_some("#"),
+            // Not the same rules from one engine to another.
+            B::JsonGet | B::JsonGetText | B::Assign | B::Matches | B::Other => {
+                if !self.same_family() {
+                    self.refuse(at);
+                }
+                return;
+            }
+            _ => return,
+        };
+        let written = at.of(self.script.text());
+        match spelling {
+            // `a IS NULL` of SQLite holds no operator of its own.
+            Some(spelling) if !same_words(written, spelling) => {
+                // `a#b`: words need their spaces.
+                let apart = |text: String| {
+                    if left.span.end == at.start && spelling.starts_with(char::is_alphabetic) {
+                        format!(" {text} ")
+                    } else {
+                        text
+                    }
+                };
+                self.edit.replace(at, apart(spelling.to_string()));
+            }
+            Some(_) => {}
+            None => self.refuse(at),
+        }
+    }
+
+    fn logical(&mut self, operator: LogicalOperator, operands: &[Expr]) {
+        let spelling = match operator {
+            LogicalOperator::And => "AND",
+            LogicalOperator::Or => "OR",
+            LogicalOperator::Xor => return,
+            LogicalOperator::Concat => {
+                if !self.target.joins_with_pipes() {
+                    let span = operands[0].span.to(operands[operands.len() - 1].span);
+                    self.refuse(span);
+                }
+                return;
+            }
+        };
+        for pair in operands.windows(2) {
+            let between = Span::new(pair[0].span.end, pair[1].span.start);
+            let symbol = self.script.tokens().iter().find(|token| {
+                token.kind == TokenKind::Symbol
+                    && between.start <= token.span.start
+                    && token.span.end <= between.end
+                    && matches!(token.span.of(self.script.text()), "||" | "&&")
+            });
+            if let Some(symbol) = symbol {
+                let before = if symbol.span.start == between.start {
+                    " "
+                } else {
+                    ""
+                };
+                let after = if symbol.span.end == between.end {
+                    " "
+                } else {
+                    ""
+                };
+                self.edit
+                    .replace(symbol.span, format!("{before}{spelling}{after}"));
+            }
+        }
+    }
+
+    fn cast(&mut self, expr: &Expr, form: CastForm, operand: &Expr, data_type: Span, bare: bool) {
+        let target = self.target.engine();
+        match form {
+            CastForm::Cast => {}
+            CastForm::TryCast => {
+                if target != Duckdb {
+                    self.refuse(expr.span);
+                }
+            }
+            CastForm::Colons => {
+                if !matches!(target, Postgresql | Duckdb | Clickhouse) {
+                    self.edit.insert(expr.span.start, "CAST(");
+                    self.edit
+                        .replace(Span::new(operand.span.end, data_type.start), " AS ");
+                    self.edit.insert(expr.span.end, ")");
+                }
+            }
+            CastForm::Convert => {
+                if !bare {
+                    self.refuse(expr.span);
+                } else if !target.is_mysql_family() {
+                    let word = Span::new(expr.span.start, expr.span.start + "CONVERT".len());
+                    self.edit.replace(word, "CAST");
+                    self.edit
+                        .replace(Span::new(operand.span.end, data_type.start), " AS ");
+                }
+            }
+        }
+    }
+
+    fn string(&mut self, span: Span, value: &str, kind: StringKind) {
+        let target = self.target;
+        let engine = target.engine();
+        let kept = match kind {
+            StringKind::Single | StringKind::National => {
+                !value.contains('\\')
+                    && !span.of(self.script.text()).contains('\\')
+                    && (kind == StringKind::Single || engine != Sqlite && engine != Clickhouse)
+            }
+            StringKind::Double => target.lexical_rules().double_quoted_strings,
+            StringKind::Dollar => matches!(engine, Postgresql | Duckdb | Clickhouse),
+            StringKind::Escape => matches!(engine, Postgresql | Duckdb),
+            // Bytes here, a string or bits there.
+            StringKind::Hex | StringKind::Bit | StringKind::Unicode => {
+                if !self.same_family() {
+                    self.refuse(span);
+                }
+                true
+            }
+        };
+        if !kept {
+            self.edit.replace(span, target.quote_string(value));
+        }
+    }
+
+    // Tokens: the quotes and the comments, wherever they are.
+
+    fn tokens(&mut self) {
+        let text = self.script.text();
+        let rules = self.target.lexical_rules();
+        for token in self.script.tokens() {
+            let written = token.span.of(text);
+            match token.kind {
+                TokenKind::QuotedName => {
+                    let known = written.starts_with(['`', '"', '['])
+                        && written.starts_with(|c| rules.identifier_quotes.contains(c));
+                    // Every engine takes its own quotes; the content is the
+                    // same, but for the quotes it holds.
+                    if !known || written.contains('\\') {
+                        let name = crate::parser::unquoted(written);
+                        self.edit
+                            .replace(token.span, quote_name(self.target.engine(), &name));
+                    }
+                }
+                // A comment that opens another one ends elsewhere.
+                TokenKind::Comment
+                    if written.starts_with("/*")
+                        && written[2..].contains("/*")
+                        && rules.nested_comments != self.source.lexical_rules().nested_comments =>
+                {
+                    self.refuse(token.span);
+                }
+                TokenKind::Comment => {
+                    let line = written.strip_prefix('#').filter(|_| !rules.hash_comments);
+                    let slashes = written.strip_prefix("//").filter(|_| !rules.slash_comments);
+                    if let Some(content) = line.or(slashes) {
+                        self.edit
+                            .replace(token.span, format!("-- {}", content.trim_start()));
+                    }
+                }
+                // What the server runs or not depends on its version.
+                TokenKind::ConditionalStart if !self.same_family() => self.refuse(token.span),
+                TokenKind::DelimiterCommand if !rules.delimiter_command => {
+                    self.refuse(token.span);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Are the words the same, in any case and with any spaces?
+fn same_words(a: &str, b: &str) -> bool {
+    a.split_whitespace()
+        .map(str::to_ascii_uppercase)
+        .eq(b.split_whitespace().map(str::to_ascii_uppercase))
+}

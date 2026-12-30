@@ -1,0 +1,54 @@
+# Developer guide
+
+How Solast is made, and how to change it. `README.md` is for who uses it.
+
+## Course of a text
+
+1. `lexer.rs` cuts the text into tokens, spaces and comments included, by the rules of its engine (`lexical.rs`). Nothing is lost.
+2. `script.rs` groups them into statements: `;`, `DELIMITER`, bodies of triggers and routines.
+3. `parser/` reads each statement into a tree (`tree/`), one function per element of SQL. What it does not know is told in the errors, and it goes on.
+4. The rest reads the tree: `tables.rs` (tables read and written), `effect.rs` (what a statement does), `edit.rs` (changes), `writing.rs` and `forms.rs` (the text for another engine).
+
+## Folders
+
+```
+src/             the package
+keywords/        words of each engine, with their versions; build.rs makes Rust tables of them
+examples/        tree (shows the tree of a text), write (writes it for another engine)
+tests/fixtures/  reference texts: commands.sql (every command), forms.sql (forms inside the queries)
+tests/integration/
+site/            the site
+```
+
+## Decisions
+
+- **One tree for the six engines.** Same meaning, same node: `a::int` and `CAST(a AS int)` both give a `Cast`, which keeps the form written.
+- **What is written, never what the server computes**: no type, no value, no conversion.
+- **Never a hidden doubt.** A statement not recognised is `Unknown`, never a read.
+- **An unsupported version is accepted**, and read with the rules of the nearest one. `Dialect::warning` says so.
+- **One fact, one place**: a word added by a version is a line of `keywords/`, a form a line of `parser/features.rs`, a command a line of `parser/commands.rs`.
+- **Nothing is copied from a grammar under the GPL**, those of MySQL and MariaDB: the documentation and the servers are the sources.
+
+## Adding a form
+
+1. Try it on the server, on the oldest and on the latest version. Its exact version is read from the server itself.
+2. Add it to `tests/fixtures/<engine>/forms.sql`: every test then reads it.
+3. Read it in `parser/`, with a node of its own only when no node has its meaning.
+4. When a version brought it, give its bound (`parser/features.rs`).
+5. When another engine lacks it, `forms.rs` says so: it is refused there, never written as it is.
+
+A server can read a text without running it: with a last `)` added, it reads the whole text, then stops at the `)`.
+
+## Adding an engine
+
+Its reference file first (`tests/fixtures/<engine>/commands.sql`), run on its servers; then its variant of `Engine` with its versions, its words (`keywords/`), its lexical rules, its priorities (`parser/precedence.rs`), its commands (`parser/commands.rs`), then what the tests refuse. An engine is always one of its own, even when it is close to another one.
+
+## Checks
+
+```
+cargo fmt
+cargo clippy --all-targets --all-features
+cargo test --all-features
+```
+
+All three pass before a commit. The tests take a SQL text in and compare what comes out; they also draw texts at random, which must never stop the parser.

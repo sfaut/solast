@@ -1,0 +1,5 @@
+# Rust version pinned for the development: rustup installs it when needed. The
+# oldest one that builds the package is `rust-version`, in Cargo.toml.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

@@ -1,0 +1,342 @@
+# MySQL keywords. The reserved words are those that MySQL refuses as the name
+# of a table (`SELECT 1 FROM word`), measured on 25 versions from 8.0.0 to
+# 26.10.0.
+#
+# A single list per dialect. Each category can be a class of the highlighting
+# of an editor.
+#
+# A word is either a plain name, or a name with what tells it apart:
+#   - { name: WINDOW, since: "8.0.11", until: "9.0", reserved: true }
+# `since` is the first version measured that has it in this category, `until`
+# the first that no longer does. `reserved` marks a type or a value that is
+# also a reserved word.
+#
+# NULL, TRUE and FALSE are written between quotes: without them, YAML reads
+# them as an empty value and booleans, not as words.
+
+# Reserved words: cannot be used as a name without backticks.
+reserved:
+  - ACCESSIBLE
+  - ADD
+  - { name: ADMIN, until: "8.0.12" }
+  - ALL
+  - ALTER
+  - ANALYZE
+  - AND
+  - { name: ARRAY, since: "8.0.17", until: "8.0.19" }
+  - AS
+  - ASC
+  - ASENSITIVE
+  - BEFORE
+  - BETWEEN
+  - BOTH
+  - BY
+  - CALL
+  - CASCADE
+  - CASE
+  - CHANGE
+  - CHECK
+  - COLLATE
+  - COLUMN
+  - CONDITION
+  - CONSTRAINT
+  - CONTINUE
+  - CONVERT
+  - CREATE
+  - CROSS
+  - { name: CUBE, since: "8.0.11" }
+  - { name: CUME_DIST, since: "8.0.11" }
+  - CURSOR
+  - DATABASE
+  - DATABASES
+  - DAY_HOUR
+  - DAY_MICROSECOND
+  - DAY_MINUTE
+  - DAY_SECOND
+  - DECLARE
+  - DEFAULT
+  - DELAYED
+  - DELETE
+  - { name: DENSE_RANK, since: "8.0.11" }
+  - DESC
+  - DESCRIBE
+  - DETERMINISTIC
+  - DISTINCT
+  - DISTINCTROW
+  - DIV
+  - DROP
+  - DUAL
+  - EACH
+  - ELSE
+  - ELSEIF
+  - { name: EMPTY, since: "8.0.11" }
+  - ENCLOSED
+  - ESCAPED
+  - EXCEPT
+  - EXISTS
+  - EXIT
+  - EXPLAIN
+  - { name: EXTERNAL, since: "9.7.4" }
+  - FETCH
+  - { name: FIRST_VALUE, since: "8.0.11" }
+  - FOR
+  - FORCE
+  - FOREIGN
+  - FROM
+  - FULLTEXT
+  - { name: FUNCTION, since: "8.0.11" }
+  - GENERATED
+  - GET
+  - GRANT
+  - GROUP
+  - { name: GROUPING, since: "8.0.11" }
+  - { name: GROUPS, since: "8.0.11" }
+  - HAVING
+  - HIGH_PRIORITY
+  - HOUR_MICROSECOND
+  - HOUR_MINUTE
+  - HOUR_SECOND
+  - IF
+  - IGNORE
+  - IN
+  - INDEX
+  - INFILE
+  - INNER
+  - INOUT
+  - INSENSITIVE
+  - INSERT
+  - { name: INTERSECT, since: "8.0.31" }
+  - INTERVAL
+  - INTO
+  - IO_AFTER_GTIDS
+  - IO_BEFORE_GTIDS
+  - IS
+  - ITERATE
+  - JOIN
+  - { name: JSON_TABLE, since: "8.0.11" }
+  - KEY
+  - KEYS
+  - KILL
+  - { name: LAG, since: "8.0.11" }
+  - { name: LAST_VALUE, since: "8.0.11" }
+  - { name: LATERAL, since: "8.0.14" }
+  - { name: LEAD, since: "8.0.11" }
+  - LEADING
+  - LEAVE
+  - LEFT
+  - { name: LIBRARY, since: "9.2.0" }
+  - LIKE
+  - LIMIT
+  - LINEAR
+  - LINES
+  - LOAD
+  - LOCK
+  - LOOP
+  - LOW_PRIORITY
+  - { name: MANUAL, since: "8.4.0", until: "9.7.4" }
+  - { name: MASTER_BIND, until: "8.4.0" }
+  - { name: MASTER_SSL_VERIFY_SERVER_CERT, until: "8.4.0" }
+  - MATCH
+  - MAXVALUE
+  - { name: MEMBER, since: "8.0.17", until: "8.0.19" }
+  - MINUTE_MICROSECOND
+  - MINUTE_SECOND
+  - MOD
+  - MODIFIES
+  - NATURAL
+  - NOT
+  - NO_WRITE_TO_BINLOG
+  - { name: NTH_VALUE, since: "8.0.11" }
+  - { name: NTILE, since: "8.0.11" }
+  - { name: OF, since: "8.0.11" }
+  - "ON"
+  - OPTIMIZE
+  - OPTIMIZER_COSTS
+  - OPTION
+  - OPTIONALLY
+  - OR
+  - ORDER
+  - OUT
+  - OUTER
+  - OUTFILE
+  - { name: OVER, since: "8.0.11" }
+  - { name: PARALLEL, since: "8.2.0", until: "9.7.4" }
+  - PARTITION
+  - { name: PERCENT_RANK, since: "8.0.11" }
+  - { name: PERSIST, until: "8.0.16" }
+  - { name: PERSIST_ONLY, since: "8.0.11", until: "8.0.16" }
+  - PRECISION
+  - PRIMARY
+  - PROCEDURE
+  - PURGE
+  - { name: QUALIFY, since: "8.3.0" }
+  - RANGE
+  - { name: RANK, since: "8.0.11" }
+  - READ
+  - READS
+  - READ_WRITE
+  - { name: RECURSIVE, since: "8.0.11" }
+  - REFERENCES
+  - REGEXP
+  - RELEASE
+  - RENAME
+  - REPEAT
+  - REPLACE
+  - REQUIRE
+  - RESIGNAL
+  - RESTRICT
+  - RETURN
+  - REVOKE
+  - RIGHT
+  - RLIKE
+  - { name: ROLE, until: "8.0.11" }
+  - { name: ROW, since: "8.0.11" }
+  - { name: ROWS, since: "8.0.11" }
+  - { name: ROW_NUMBER, since: "8.0.11" }
+  - SCHEMA
+  - SCHEMAS
+  - SECOND_MICROSECOND
+  - SELECT
+  - SENSITIVE
+  - SEPARATOR
+  - SET
+  - SHOW
+  - SIGNAL
+  - SPATIAL
+  - SPECIFIC
+  - SQL
+  - SQLEXCEPTION
+  - SQLSTATE
+  - SQLWARNING
+  - SQL_BIG_RESULT
+  - SQL_CALC_FOUND_ROWS
+  - SQL_SMALL_RESULT
+  - SSL
+  - STARTING
+  - STORED
+  - STRAIGHT_JOIN
+  - { name: SYSTEM, since: "8.0.11" }
+  - TABLE
+  - { name: TABLESAMPLE, since: "8.4.0" }
+  - TERMINATED
+  - THEN
+  - TO
+  - TRAILING
+  - TRIGGER
+  - UNDO
+  - UNION
+  - UNIQUE
+  - UNLOCK
+  - UNSIGNED
+  - UPDATE
+  - USAGE
+  - USE
+  - USING
+  - VALUES
+  - VARYING
+  - VIRTUAL
+  - WHEN
+  - WHERE
+  - WHILE
+  - { name: WINDOW, since: "8.0.11" }
+  - WITH
+  - WRITE
+  - XOR
+  - YEAR_MONTH
+  - ZEROFILL
+
+# Non-reserved keywords, unambiguous in practice.
+keywords:
+  - BEGIN
+  - CHAIN
+  - COLUMNS
+  - COMMENT
+  - COMMIT
+  - COMMITTED
+  - CONSISTENT
+  - END
+  - EXTENDED
+  - FIELDS
+  - FULL
+  - GLOBAL
+  - ISOLATION
+  - LEVEL
+  - MIGRATE
+  - "NO"
+  - OFFSET
+  - ONE
+  - ONLY
+  - PHASE
+  - PREPARE
+  - RECOVER
+  - REPEATABLE
+  - RESUME
+  - ROLLBACK
+  - SAVEPOINT
+  - SERIALIZABLE
+  - SESSION
+  - SNAPSHOT
+  - START
+  - SUSPEND
+  - TABLES
+  - TEMPORARY
+  - TRANSACTION
+  - TRUNCATE
+  - UNCOMMITTED
+  - VIEW
+  - WORK
+  - XA
+  - XID
+
+# Column types, reserved.
+types:
+  - { name: BIGINT, reserved: true }
+  - { name: BINARY, reserved: true }
+  - { name: BLOB, reserved: true }
+  - { name: CHAR, reserved: true }
+  - { name: CHARACTER, reserved: true }
+  - { name: DEC, reserved: true }
+  - { name: DECIMAL, reserved: true }
+  - { name: DOUBLE, reserved: true }
+  - { name: FLOAT, reserved: true }
+  - { name: FLOAT4, reserved: true }
+  - { name: FLOAT8, reserved: true }
+  - { name: INT, reserved: true }
+  - { name: INT1, reserved: true }
+  - { name: INT2, reserved: true }
+  - { name: INT3, reserved: true }
+  - { name: INT4, reserved: true }
+  - { name: INT8, reserved: true }
+  - { name: INTEGER, reserved: true }
+  - { name: LONG, reserved: true }
+  - { name: LONGBLOB, reserved: true }
+  - { name: LONGTEXT, reserved: true }
+  - { name: MEDIUMBLOB, reserved: true }
+  - { name: MEDIUMINT, reserved: true }
+  - { name: MEDIUMTEXT, reserved: true }
+  - { name: MIDDLEINT, reserved: true }
+  - { name: NUMERIC, reserved: true }
+  - { name: REAL, reserved: true }
+  - { name: SMALLINT, reserved: true }
+  - { name: TINYBLOB, reserved: true }
+  - { name: TINYINT, reserved: true }
+  - { name: TINYTEXT, reserved: true }
+  - { name: VARBINARY, reserved: true }
+  - { name: VARCHAR, reserved: true }
+  - { name: VARCHARACTER, reserved: true }
+
+# Reserved words that designate a value (`x = NULL`, `d - CURRENT_DATE`):
+# in an expression, they play the role of an operand.
+literals:
+  - { name: "NULL", reserved: true }
+  - { name: "TRUE", reserved: true }
+  - { name: "FALSE", reserved: true }
+  - { name: CURRENT_DATE, reserved: true }
+  - { name: CURRENT_TIME, reserved: true }
+  - { name: CURRENT_TIMESTAMP, reserved: true }
+  - { name: CURRENT_USER, reserved: true }
+  - { name: LOCALTIME, reserved: true }
+  - { name: LOCALTIMESTAMP, reserved: true }
+  - { name: UTC_DATE, reserved: true }
+  - { name: UTC_TIME, reserved: true }
+  - { name: UTC_TIMESTAMP, reserved: true }

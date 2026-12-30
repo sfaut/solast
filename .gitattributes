@@ -1,0 +1,2 @@
+# LF line endings everywhere, whatever the setting core.autocrlf of the machine.
+* text=auto eol=lf
