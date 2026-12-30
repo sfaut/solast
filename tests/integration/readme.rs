@@ -68,3 +68,13 @@ fn shows_the_sql_of_its_examples() {
     }
     assert!(compared > 0);
 }
+
+/// The module and its JavaScript are the files that the CI builds and runs.
+#[test]
+fn shows_the_files_of_the_web_assembly_example() {
+    let module = include_str!("../../examples/wasm.rs");
+    let code = &module[module.find("use std").unwrap()..];
+    for shown in [code, include_str!("../../examples/wasm.mjs")] {
+        assert!(blocks().iter().any(|(_, text)| *text == shown), "{shown}");
+    }
+}
