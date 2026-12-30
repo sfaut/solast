@@ -12,11 +12,8 @@ A SQL parser for MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse, vers
 
 ## Install
 
-Solast is not on crates.io yet. From its repository:
-
-```toml
-[dependencies]
-solast = { git = "https://github.com/sfaut/solast" }
+```sh
+cargo add solast
 ```
 
 It needs Rust 1.88 or later, and compiles to WebAssembly. The examples below are written for the 2024 edition of Rust.
