@@ -652,7 +652,7 @@ impl Parser<'_> {
                 span: self.span_from(start),
                 kind,
             }
-        } else if self.engine.is_mysql_family() {
+        } else if self.engine.is_mysql_family() || self.engine == Engine::Clickhouse {
             self.expression()
         } else {
             self.expression_from(self.levels().multiplicative + 1)
@@ -677,7 +677,11 @@ impl Parser<'_> {
         }
         self.pass(1);
         self.skip_parentheses();
-        if self.engine == Engine::Postgresql && self.accept("TO") {
+        let ranges = matches!(
+            self.engine,
+            Engine::Postgresql | Engine::Duckdb | Engine::Clickhouse
+        );
+        if ranges && self.accept("TO") {
             let to = self.text(0).to_ascii_uppercase();
             self.pass(1);
             self.skip_parentheses();
@@ -711,8 +715,10 @@ impl Parser<'_> {
     fn name_or_call(&mut self) -> ExprKind {
         let start = self.at;
         let opens = self.is_symbol(1, "(");
-        let clause =
-            self.engine == Engine::Clickhouse && self.is_any(0, super::query::CLICKHOUSE_NAMES);
+        // ClickHouse reserves nothing: `limit > 2`, `sum(order)`.
+        let clause = self.engine == Engine::Clickhouse
+            && self.kind(0) == Some(TokenKind::Word)
+            && (self.is_any(0, super::query::CLICKHOUSE_NAMES) || self.is_symbol(1, ")"));
         let first =
             if opens && !self.is_any(0, NOT_AN_EXPRESSION) || self.is_symbol(1, ".") || clause {
                 self.any_ident()
@@ -745,7 +751,7 @@ impl Parser<'_> {
 
     /// Is the next word a value given by a function without parentheses:
     /// `CURRENT_DATE`?
-    fn is_bare_function(&self) -> bool {
+    pub(super) fn is_bare_function(&self) -> bool {
         const FUNCTIONS: &[&str] = &[
             "CURRENT_DATE",
             "CURRENT_TIME",
@@ -1013,7 +1019,16 @@ impl Parser<'_> {
             Operator::Between { negated } => {
                 let symmetric = self.accept("SYMMETRIC");
                 self.accept("ASYMMETRIC");
-                let low = Box::new(self.expression_from(level + 1));
+                // What stands between `BETWEEN` and `AND` is closed on both
+                // sides: some engines read tests there.
+                let levels = self.levels();
+                let low = match self.engine {
+                    Engine::Sqlite => levels.and + 1,
+                    Engine::MariaDb => levels.predicate,
+                    Engine::Postgresql => levels.order.min(levels.equality),
+                    _ => level + 1,
+                };
+                let low = Box::new(self.expression_from(low));
                 self.expect("AND");
                 ExprKind::Between {
                     operand,

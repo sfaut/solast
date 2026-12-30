@@ -202,6 +202,11 @@ fn finds_the_tables_read_at_any_depth() {
             "SELECT * FROM a ANY LEFT JOIN b USING id ARRAY JOIN c",
             "a b",
         ),
+        (
+            Engine::Clickhouse,
+            "WITH a AS (SELECT 1) FROM b |> JOIN c USING (x) |> JOIN a USING (x)",
+            "b c",
+        ),
         // An incomplete text still tells its tables.
         (Engine::MySql, "SELECT a, FROM book WHERE", "book"),
         (

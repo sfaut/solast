@@ -72,6 +72,12 @@ fn sets_the_limit_and_leaves_the_rest() {
             "SELECT a FROM t LIMIT 1 BY a SETTINGS b = 1",
             "SELECT a FROM t LIMIT 1 BY a LIMIT 9 SETTINGS b = 1",
         ),
+        (
+            Clickhouse,
+            "FROM t |> WHERE a SETTINGS b = 1",
+            "FROM t |> WHERE a |> LIMIT 9 SETTINGS b = 1",
+        ),
+        (Clickhouse, "FROM t |> LIMIT 5", "FROM t |> LIMIT 9"),
     ] {
         let limited = edited(engine, text, |edit, query| {
             edit.set_limit(query, 9);

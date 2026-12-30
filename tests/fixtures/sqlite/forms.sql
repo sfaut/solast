@@ -23,3 +23,9 @@ CREATE VIRTUAL TABLE f USING fts5(a)
 CREATE VIRTUAL TABLE f USING fts5(a, b UNINDEXED, tokenize = 'porter ascii')
 SELECT [a b], `c`, "d" FROM t INDEXED BY i LIMIT -1
 SELECT a ->> '$.b' FROM t WHERE a GLOB 'x*'
+SELECT a BETWEEN b LIKE 'x' AND c FROM t
+SELECT a BETWEEN b = 1 AND c FROM t
+SELECT count(ORDER BY a) FROM t
+SELECT a FROM t 'y'
+SELECT a FROM t 'y' WHERE a = 1
+SELECT a FROM t WHERE a IN ((SELECT b FROM u), 1)

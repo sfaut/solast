@@ -9,7 +9,7 @@ use crate::error::ErrorCode;
 use crate::token::TokenKind;
 use crate::tree::{
     Body, Cte, CteBody, Expr, ExprKind, Extra, Limit, LimitForm, Literal, NamedWindow, Query,
-    Select, SelectItem, SetOperator, Table, With,
+    Select, SelectItem, SetOperator, Table, TableKind, With,
 };
 
 /// Options between `SELECT` and its columns in MySQL and MariaDB.
@@ -87,10 +87,36 @@ impl Parser<'_> {
         if !self.is_symbol(n, "(") {
             return false;
         }
+        let first = n;
         while self.is_symbol(n, "(") {
             n += 1;
         }
-        self.starts_query_at(n)
+        self.starts_query_at(n) && (n == first + 1 || self.only_query(first + 1))
+    }
+
+    /// Does the `n`th token, a parenthesis, hold a query that is the whole of
+    /// what surrounds it? Not in `((SELECT 1), 2)`, nor in
+    /// `((SELECT 1) + 1)`.
+    fn only_query(&self, n: usize) -> bool {
+        let mut depth = 0usize;
+        let mut n = n;
+        while self.kind(n).is_some() {
+            if self.is_symbol(n, "(") {
+                depth += 1;
+            } else if self.is_symbol(n, ")") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            n += 1;
+        }
+        self.kind(n + 1).is_none()
+            || self.is_any(n + 1, CLAUSES)
+            || self.is_word(n + 1, "MINUS")
+            || [")", ";", "|>"]
+                .iter()
+                .any(|end| self.is_symbol(n + 1, end))
     }
 
     /// `(SELECT ...)`, without its parentheses.
@@ -122,16 +148,117 @@ impl Parser<'_> {
 
     /// Query whose `WITH`, at the token `start`, is read.
     pub(super) fn query_with(&mut self, start: usize, with: Option<With>) -> Query {
+        let body = self.at;
         let mut query = self.set_operation(0);
         // The end of a query belongs to the whole of a set operation; that
         // of ClickHouse to its last `SELECT`, already read.
         self.query_end(&mut query);
+        query.span = self.span_from(body);
+        query = self.steps(query);
         if with.is_some() {
             query.with = with;
         }
         query.span = self.span_from(start);
         if !self.errors.is_empty() {
             self.resume(&mut query);
+        }
+        query
+    }
+
+    /// `query |> WHERE a > 1 |> LIMIT 5` (ClickHouse): each step reads the
+    /// rows of the query before it, as `SELECT ... FROM (query)` does.
+    fn steps(&mut self, mut query: Query) -> Query {
+        while self.engine == Engine::Clickhouse && self.is_symbol(0, "|>") {
+            let at = self.at;
+            self.uses(Feature::Pipe, self.here());
+            self.pass(1);
+            let mark = self.extra(at, "|>", |_| Vec::new());
+            let first = query.span;
+            query = self.step(query);
+            query.span = first.to(self.span_from(at));
+            query.extras.push(mark);
+        }
+        query
+    }
+
+    fn step(&mut self, before: Query) -> Query {
+        if let Some((operator, words)) = self.set_operator() {
+            self.pass(words);
+            let all = self
+                .accept_any(&["ALL", "DISTINCT"])
+                .map(|word| word == "ALL");
+            let mut operands = vec![before];
+            operands.extend(self.list(Self::set_operand));
+            return bare(Body::Set {
+                operator,
+                all,
+                by_name: false,
+                operands,
+            });
+        }
+        let mut table = Table {
+            span: before.span,
+            kind: TableKind::Query {
+                lateral: false,
+                query: Box::new(before),
+            },
+            alias: None,
+            extras: Vec::new(),
+        };
+        let mut select = Select::default();
+        let mut sorted = false;
+        if self.accept("SELECT") {
+            self.select_options(&mut select);
+            select.items = self.select_items();
+        } else if self.accept("EXTEND") {
+            select.items = self.select_items();
+        } else if self.accept("AGGREGATE") {
+            if !self.is_word(0, "GROUP") {
+                select.items = self.select_items();
+            }
+            if self.accept("GROUP BY") {
+                self.group_by(&mut select);
+            }
+        } else if self.accept("WHERE") {
+            select.filter = Some(self.expression());
+        } else if self.is_word(0, "SET") || self.is_word(0, "DROP") {
+            let start = self.at;
+            let extra = if self.accept("SET") {
+                self.extra(start, "SET", |parser| {
+                    let assignments = parser.list(Self::assignment);
+                    assignments
+                        .into_iter()
+                        .flat_map(|assignment| [assignment.target, assignment.value])
+                        .collect()
+                })
+            } else {
+                self.pass(1);
+                self.extra(start, "DROP", |parser| {
+                    parser.list(|parser| parser.expression_from(POSTFIX))
+                })
+            };
+            select.extras.push(extra);
+        } else if self.accept("DISTINCT") {
+            select.distinct = true;
+        } else if self.accept("AS") {
+            table.alias = Some(crate::tree::Alias {
+                name: Some(self.expect_ident()),
+                columns: Vec::new(),
+            });
+        } else if self.is_word(0, "ORDER") || self.is_any(0, &["LIMIT", "OFFSET"]) {
+            sorted = true;
+        } else if self.join_words().is_some() {
+            table = self.joins(table);
+        } else {
+            self.expected("SELECT");
+        }
+        select.from = vec![table];
+        let mut query = bare(Body::Select(Box::new(select)));
+        if sorted {
+            self.query_end(&mut query);
+        }
+        while let Some(extra) = self.end_clause() {
+            query.extras.push(extra);
         }
         query
     }

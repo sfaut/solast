@@ -87,7 +87,10 @@ impl<'a> Edit<'a> {
             }
             _ => {
                 let at = self.limit_position(query);
-                self.insert(at, format!(" LIMIT {rows}"))
+                // After a step of ClickHouse, a limit is a step too.
+                let steps = query.extras.iter().any(|extra| extra.name == "|>");
+                let mark = if steps { " |>" } else { "" };
+                self.insert(at, format!("{mark} LIMIT {rows}"))
             }
         }
     }

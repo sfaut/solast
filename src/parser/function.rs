@@ -174,7 +174,10 @@ impl Parser<'_> {
         }
         // `a IN b` is a test, but in `POSITION(a IN b)`.
         let position = name.is("POSITION");
-        while !self.is_symbol(0, ")") && !self.at_end() {
+        // `count(ORDER BY a)`.
+        let sorted_alone =
+            matches!(self.engine, Engine::Sqlite | Engine::Duckdb) && self.are_words(0, "ORDER BY");
+        while !sorted_alone && !self.is_symbol(0, ")") && !self.at_end() {
             let separator = if arguments.list.is_empty() {
                 None
             } else if self.accept_symbol(",") {
@@ -400,8 +403,9 @@ impl Parser<'_> {
         let expr = self.named_expression();
         let mut extras: Vec<Extra> = Vec::new();
         if self.engine == Engine::Postgresql && self.accept("USING") {
-            // Any operator: `USING <`.
-            self.at += 1;
+            // Any operator: `USING <`, `USING OPERATOR(pg_catalog.<)`.
+            self.pass(1);
+            self.skip_parentheses();
         }
         let mut descending = None;
         if self.accept("DESC") || self.engine == Engine::Clickhouse && self.accept("DESCENDING") {

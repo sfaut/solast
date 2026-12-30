@@ -42,7 +42,6 @@ const NOT_AN_ALIAS: &[&str] = &[
     "SELECT",
     "VALUES",
     "PARTITION",
-    "USE",
     "FORCE",
     "IGNORE",
     "TABLESAMPLE",
@@ -114,7 +113,13 @@ impl Parser<'_> {
     /// those of the next ones: `a JOIN b JOIN c ON x ON y` joins `a` to
     /// `b JOIN c`.
     pub(super) fn table(&mut self) -> Table {
-        let mut table = self.one_table();
+        let table = self.one_table();
+        self.joins(table)
+    }
+
+    /// The tables joined to `table`.
+    pub(super) fn joins(&mut self, table: Table) -> Table {
+        let mut table = table;
         // Joins that still wait for a condition, with what is on their left.
         let mut waiting: Vec<(Table, Operator)> = Vec::new();
         while let Some(count) = self.join_words() {
@@ -173,7 +178,7 @@ impl Parser<'_> {
     }
 
     /// How many words the join at the next token has, `None` without one.
-    fn join_words(&self) -> Option<usize> {
+    pub(super) fn join_words(&self) -> Option<usize> {
         if self.engine.is_mysql_family() && self.is_word(0, "STRAIGHT_JOIN") {
             return Some(1);
         }
@@ -343,8 +348,10 @@ impl Parser<'_> {
             }
         } else {
             // `FROM DUAL`, reserved, names a table all the same.
+            // `FROM user` calls a function in PostgreSQL.
             self.ident().or_else(|| {
-                (self.engine.is_mysql_family() && self.is_word(0, "DUAL"))
+                let function = self.engine.is_postgresql_family() && self.is_bare_function();
+                (function || self.engine.is_mysql_family() && self.is_word(0, "DUAL"))
                     .then(|| self.any_ident())
                     .flatten()
             })
@@ -427,7 +434,15 @@ impl Parser<'_> {
                 name
             }
         } else {
+            // SQLite: `FROM t 'y'`.
+            if self.engine == Engine::Sqlite && matches!(self.kind(0), Some(TokenKind::String(_))) {
+                return self.alias_ident().map(|name| Alias {
+                    name: Some(name),
+                    columns: Vec::new(),
+                });
+            }
             let known = self.is_any(0, NOT_AN_ALIAS)
+                || self.engine.is_mysql_family() && self.is_word(0, "USE")
                 || self.engine == Engine::Clickhouse && self.is_any(0, CLICKHOUSE_WORDS)
                 || self.engine == Engine::Duckdb && self.is_any(0, DUCKDB_WORDS)
                 || self.engine == Engine::Sqlite && self.is_word(0, "INDEXED");
@@ -475,6 +490,14 @@ impl Parser<'_> {
                 }
                 if self.engine == Engine::MariaDb && self.accept("FOR SYSTEM_TIME") {
                     return Some(self.extra(start, "FOR SYSTEM_TIME", Self::system_time));
+                }
+                let at = self.here();
+                if self.engine == Engine::MySql && self.accept("TABLESAMPLE") {
+                    self.uses(Feature::TableSample, at);
+                    return Some(self.extra(start, "TABLESAMPLE", |parser| {
+                        parser.accept_any(&["SYSTEM", "BERNOULLI"]);
+                        parser.expression_list()
+                    }));
                 }
                 if self.is_any(0, &["USE", "FORCE", "IGNORE"]) && self.is_any(1, &["INDEX", "KEY"])
                 {

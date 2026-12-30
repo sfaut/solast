@@ -58,6 +58,10 @@ pub(super) enum Feature {
     RowAlias,
     /// `EXPLAIN ANALYZE`.
     ExplainAnalyze,
+    /// `FROM t |> LIMIT 5`.
+    Pipe,
+    /// `TABLESAMPLE`.
+    TableSample,
 }
 
 use Feature as F;
@@ -78,6 +82,15 @@ const FEATURES: &[(Engine, Feature, &str, Bounds)] = &[
         Bounds::since(3, 35, 0),
     ),
     (Engine::MySql, F::With, "WITH", Bounds::since(8, 0, 1)),
+    // Measured on 2026-12-30: 8.3.0 refuses it, 8.4.0 reads it.
+    (
+        Engine::MySql,
+        F::TableSample,
+        "TABLESAMPLE",
+        Bounds::since(8, 4, 0),
+    ),
+    // https://clickhouse.com/docs/whats-new/changelog (release 26.8)
+    (Engine::Clickhouse, F::Pipe, "|>", Bounds::since(26, 8, 0)),
     (Engine::MySql, F::Window, "OVER", Bounds::since(8, 0, 2)),
     (
         Engine::MySql,
