@@ -21,6 +21,10 @@ solast = { git = "https://github.com/sfaut/solast" }
 
 It needs Rust 1.88 or later, and compiles to WebAssembly. The examples below are written for the 2024 edition of Rust.
 
+## With an AI assistant
+
+[`docs/GUIDE.md`](https://github.com/sfaut/solast/blob/master/docs/GUIDE.md) is written for a language model too: which call for which need, and what goes wrong easily. Give it to your assistant, or [`llms.txt`](https://sfaut.github.io/solast/llms.txt), which lists every page of the manual in Markdown.
+
 ## From a text to its tree
 
 This query:

@@ -2,7 +2,7 @@
 
 SQL parser of six engines, version by version, in Rust. It comes from [Prisme](https://github.com/sfaut/prisme), and knows nothing of it.
 
-`README.md` is for the developer who uses it, `docs/DEVELOPER.md` for who changes it, `docs/CHANGELOG.md` for who follows its versions, the site (`site/`) for all of them. The decisions taken before its own repository are in Prisme, `docs/roadmaps/PARSER.md`.
+`README.md` is for the developer who uses it, `docs/GUIDE.md` for who writes code with it, language models included, `docs/DEVELOPER.md` for who changes it, `docs/CHANGELOG.md` for who follows its versions, the site (`site/`) for all of them. The decisions taken before its own repository are in Prisme, `docs/roadmaps/PARSER.md`.
 
 ## Rules
 
@@ -12,7 +12,7 @@ SQL parser of six engines, version by version, in Rust. It comes from [Prisme](h
 4. **No mandatory dependency.**
 5. A bound of version names the exact versions that were tried, read from the servers.
 6. A form added goes with its line in `tests/fixtures/<engine>/forms.sql`.
-7. Every example shown (README, site) is run by a test.
+7. Every example shown (README, guide, site) is run by a test.
 8. **A change goes with every document that speaks of it**, in the same commit.
 9. A change that a user can see gets its line in `docs/CHANGELOG.md`, under "Unreleased".
 
