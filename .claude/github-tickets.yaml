@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/sfaut/claude-plugins/master/plugins/github-tickets/schemas/github-tickets.schema.json
+# Settings of the github-tickets plugin, written by /github-tickets:setup.
+# Read by /github-tickets:handle. Commit this file with the project.
+version: 1                          # version of this format
+repository: sfaut/solast            # GitHub repository of the tickets
+languages:
+  github: en                        # language of the comments posted on the tickets
+  summary: fr                       # language of the questions and the summary for the maintainer
+signature: "— Claude Code {model}, for @{owner}"   # last line of each comment
+commits:
+  allowed: true                     # false: the changes stay in the working tree, one ticket per run
+  branch: true                      # true: one local branch per ticket, merged with --no-ff (without effect if allowed is false)
+  reference: "Refs #{number}"       # line added to the body of each commit message
+checks:                             # run before each commit; only exit code 0 passes
+  - cargo fmt
+  - cargo clippy --all-targets --all-features -- --deny warnings
+  - cargo test --all-features
