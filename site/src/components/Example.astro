@@ -1,0 +1,26 @@
+---
+/**
+ * An example of `src/examples`, a whole program that `tests/site.rs` runs.
+ */
+import { Code } from '@astrojs/starlight/components'
+
+interface Props {
+  /** File, from `src/examples`. */
+  file: string
+  /** Texts to light in the code. */
+  mark?: string[]
+}
+
+const { file, mark = [] } = Astro.props
+const files = import.meta.glob<string>('../examples/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const code = files[`../examples/${file}`]
+if (code === undefined) throw new Error(`No example ${file}`)
+const absent = mark.filter((text) => !code.includes(text))
+if (absent.length > 0) throw new Error(`${file} does not hold ${absent.join(', ')}`)
+---
+
+<Code {code} lang={file.split('.').at(-1)!} {mark} />

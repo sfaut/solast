@@ -1,0 +1,32 @@
+{
+  "name": "solast-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build --manifest-path wasm/Cargo.toml --release --target wasm32-unknown-unknown && node src/parser/copy.ts",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "format": "prettier --write .",
+    "type-check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "@fontsource-variable/geist-mono": "^6.0.1",
+    "@fontsource-variable/mona-sans": "^6.0.1",
+    "astro": "^7.5.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/hast": "^3.0.5",
+    "@types/mdast": "^4.0.4",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-stringify": "^11.0.0",
+    "typescript": "~6.0.0",
+    "unified": "^11.0.5"
+  }
+}

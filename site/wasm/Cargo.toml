@@ -1,0 +1,24 @@
+# Solast for the pages of the site: `npm run wasm` compiles it.
+[package]
+name = "solast-page"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+solast = { path = "../..", features = ["serde"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Apart from the package.
+[workspace]

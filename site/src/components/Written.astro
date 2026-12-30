@@ -1,0 +1,52 @@
+---
+/**
+ * A text, then the same one for the engines asked, given by Solast when the site is built.
+ */
+import { writtenElsewhere } from '../parser/built.ts'
+import { type Engine, ENGINES } from '../parser/parser.ts'
+
+interface Props {
+  from: Engine
+  text: string
+}
+
+const { from, text } = Astro.props
+const written = writtenElsewhere(text, from)
+---
+
+<table class="written-text">
+  <thead>
+    <tr>
+      <th>Engine</th>
+      <th>Text</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{ENGINES[from]}, at first</td>
+      <td>
+        <code>{text}</code>
+      </td>
+    </tr>
+    {written.map((one) => (
+      <tr>
+        <td>{ENGINES[one.engine]}</td>
+        <td>
+          {one.text === null ? (
+            <>
+              Refused: <code>{one.refused.map(({ what }) => what).join(', ')}</code>
+            </>
+          ) : (
+            <code>{one.text}</code>
+          )}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+<style is:global>
+  .sl-markdown-content .written-text td code {
+    white-space: normal;
+  }
+</style>

@@ -1,0 +1,39 @@
+---
+title: Introduction
+description: Where Solast comes from, what it does, and what it is good for.
+---
+
+Solast reads the SQL of MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse, each one version by version. It turns a text into a tree that a program can explore, check and change.
+
+## Where it comes from
+
+Solast was born in [Prisme](https://github.com/sfaut/prisme), a SQL notebook that queries these six engines side by side.
+
+Before running a query, Prisme has to understand it: does it read or write, which tables does it name, where does a limit go? For its first eleven weeks, it asked [`sqlparser`](https://github.com/apache/datafusion-sqlparser-rs), the parser of the Apache DataFusion community. It is a fine library, generous with its dialects, and Prisme owes it its first steps.
+
+The need then grew in a direction of its own: every command of six engines and no other, the exact version of each server, and a text given back without losing a comma. That is the work of a tool of its own.
+
+So Solast was written at the end of 2026, its reference texts submitted to the servers themselves. It then left the house, as [Abscisse](https://sfaut.github.io/abscisse/), the charting library of Prisme, had done before it. It knows nothing of Prisme, and is yours to use.
+
+If `sqlparser` covers your dialects, it is an excellent choice: it is older, widely used, and speaks many more of them.
+
+## What it does
+
+- **Read** a script: its statements, their tree, their tables, their errors.
+- **Follow the versions**: a form that a server does not have yet is told, with the versions that have it.
+- **Change** a query in place: what is not changed stays as it was written, comments included.
+- **Translate** a query to another engine when the same thing can be spelled there, and refuse otherwise.
+
+## What it is good for
+
+| Need                                            | What answers                                                                |
+| ----------------------------------------------- | --------------------------------------------------------------------------- |
+| Refuse the writes of a user who may only read   | [The statements](/solast/statements/) and [their tables](/solast/tables/) |
+| Underline a mistake while someone types         | [The errors](/solast/errors/), and the rest of the tree all the same       |
+| Limit, filter or redirect the queries of others | [The changes](/solast/edit/)                                               |
+| Know which tables feed which ones               | [The tables](/solast/tables/)                                              |
+| Move queries from an engine to another one      | [The translation](/solast/translate/)                                      |
+
+## Next
+
+[A first tree](/solast/quick-start/) takes a few lines, and [the playground](/solast/playground/) nothing at all.

@@ -1,0 +1,34 @@
+---
+title: Statements
+description: Cut a script into statements, and know what each one is.
+---
+
+import Example from '../../components/Example.astro'
+
+`Script::new` takes a text and a dialect, and `statements` gives what it holds, in order.
+
+<Example file="statements.rs" mark={['StatementKind::Query(_)', 'StatementKind::Delete(_)']} />
+
+## The kind of a statement
+
+`tree.kind` says what a statement is.
+
+| `StatementKind`                       | Statement                                                                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `Query`                               | `SELECT`, `VALUES`, `TABLE`, `WITH` followed by one of them                                                                             |
+| `Insert`, `Update`, `Delete`, `Merge` | The writes of rows                                                                                                                      |
+| `Object`                              | `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `RENAME`                                                                                         |
+| `Command`                             | Any other one: `SHOW`, `SET`, `COPY`, `VACUUM`… `effect` tells what it does, and `Effect::reads` whether it leaves the data as they are |
+| `Unknown`                             | A statement that the engine does not have, or that is not recognised                                                                    |
+
+An unknown statement is never taken for a read.
+
+## The routines
+
+The body of a routine holds semicolons of its own. `Script::new` reads the `DELIMITER` of the clients of MySQL and MariaDB, and knows where the bodies of the other engines end. `Script::received` reads a text as the server receives it, without a `DELIMITER`.
+
+<Example file="routine.rs" mark={['Script::new', 'Script::received']} />
+
+## The text
+
+A `Span` is a place in the text, in bytes. `of` gives the text itself, and `to_utf16` the same place as the editors of a browser count it. Every node has its `span`.

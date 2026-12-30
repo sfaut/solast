@@ -1,0 +1,114 @@
+/*
+ * Look of the home page, given to Starlight: petrol green above, white by day and dark by night,
+ * Mona Sans and Geist Mono.
+ */
+
+/* The window of the search is in the bar above, and keeps the colors of the page. */
+:root,
+.header site-search dialog {
+  --sl-font: 'Mona Sans Variable';
+  --sl-font-mono: 'Geist Mono Variable';
+  --sl-text-h1: 2.75rem;
+  --sl-text-h2: 1.875rem;
+  --sl-text-h3: 1.375rem;
+  --sl-line-height: 1.65;
+  --sl-color-white: #eaf3f2;
+  --sl-color-gray-1: #d9e7e6;
+  --sl-color-gray-2: #c3d9d7;
+  --sl-color-gray-3: #a2bebc;
+  --sl-color-gray-4: #5b8c8a;
+  --sl-color-gray-5: #234e4c;
+  --sl-color-gray-6: #0c3130;
+  --sl-color-black: #071e1d;
+  --sl-color-accent-low: #0e3937;
+  --sl-color-accent: #649ee4;
+  --sl-color-accent-high: #92bced;
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-hairline: var(--sl-color-gray-5);
+  --sl-color-hairline-shade: var(--sl-color-gray-5);
+}
+
+:root[data-theme='light'],
+:root[data-theme='light'] .header site-search dialog {
+  --sl-color-white: #082d2c;
+  --sl-color-gray-1: #0e3937;
+  --sl-color-gray-2: #1b4241;
+  --sl-color-gray-3: #416564;
+  --sl-color-gray-4: #668886;
+  --sl-color-gray-5: #b8cac9;
+  --sl-color-gray-6: #e3eaea;
+  --sl-color-gray-7: #f0f3fa;
+  --sl-color-black: #fff;
+  --sl-color-accent-low: #dfe9f8;
+  --sl-color-accent: #2f6cc0;
+  --sl-color-accent-high: #1f4b87;
+  --sl-color-hairline: var(--sl-color-gray-6);
+  --sl-color-hairline-shade: var(--sl-color-gray-6);
+}
+
+/* The bar above keeps the colors of the night, as the opening of the home page does. */
+.page > .header {
+  color-scheme: dark;
+  background: #042221;
+  border-color: #042221;
+  color: #eaf3f2;
+  --sl-color-white: #eaf3f2;
+  --sl-color-gray-1: #d9e7e6;
+  --sl-color-gray-2: #c3d9d7;
+  --sl-color-gray-3: #a2bebc;
+  --sl-color-gray-4: #5b8c8a;
+  --sl-color-gray-5: #387471;
+  --sl-color-gray-6: #114b49;
+  --sl-color-black: #042221;
+  --sl-color-text-accent: #92bced;
+}
+
+h1,
+.sl-markdown-content h2 {
+  font-stretch: 110%;
+  letter-spacing: -0.03em;
+}
+
+.sl-markdown-content :not(pre) > code {
+  border-radius: 0.3125rem;
+}
+
+/* The name of a file goes with its code, whose copy button is always there. */
+.expressive-code .frame.has-title pre > code {
+  padding-block-start: 0.25rem;
+}
+
+.expressive-code .frame .copy button {
+  opacity: 0.75;
+}
+
+.expressive-code .frame .copy button:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* The reader of the home page and of the playground (`Reader.astro`). */
+:root,
+:root[data-theme='dark'] .sl-markdown-content,
+.stage {
+  --reader-tint: #114b49;
+  --reader-quiet: #a2bebc;
+  --reader-chosen: #92bced;
+  --reader-on-chosen: #071e1d;
+  --reader-line: #387471;
+  --reader-table: #f3d457;
+  --reader-expr: #92bced;
+  --reader-wrong: #f4b0af;
+  --reader-focus: #f3d457;
+}
+
+:root[data-theme='light'] .sl-markdown-content {
+  --reader-tint: var(--sl-color-gray-7);
+  --reader-quiet: var(--sl-color-gray-3);
+  --reader-chosen: var(--sl-color-accent);
+  --reader-on-chosen: #fff;
+  --reader-line: var(--sl-color-gray-5);
+  --reader-table: #8a5a00;
+  --reader-expr: #1f4b87;
+  --reader-wrong: #b3261e;
+  --reader-focus: var(--sl-color-accent);
+}

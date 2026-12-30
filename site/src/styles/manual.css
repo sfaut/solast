@@ -1,0 +1,187 @@
+/*
+ * What Starlight draws around the text of the manual. No shadow, few lines: space separates, and
+ * the weight is left to the code. The two menus are lines, where the current page is a mark.
+ */
+
+:root {
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+  --sl-content-width: 52rem;
+  --sl-sidebar-width: 16rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+
+/* The page. */
+.sidebar-pane,
+.right-sidebar,
+.content-panel + .content-panel {
+  border: 0;
+}
+
+.content-panel:first-child {
+  padding-block: 2.5rem 0;
+}
+
+.sl-markdown-content h2 {
+  margin-block-start: 3.5rem;
+}
+
+/* Text keeps lines that are easy to read; code and tables take the whole width. */
+.sl-markdown-content :is(p, ul, ol) {
+  max-width: 44rem;
+  text-wrap: pretty;
+}
+
+@media (max-width: 50rem) {
+  :root {
+    --sl-text-h1: 2.125rem;
+    --sl-text-h2: 1.625rem;
+  }
+
+  .content-panel:first-child {
+    padding-block-start: 1.5rem;
+  }
+}
+
+/* The menus on the left and on the right. */
+.sidebar-content .large,
+.right-sidebar-panel h2 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.right-sidebar-panel {
+  padding-block-start: 1.2rem;
+}
+
+.sidebar-content .caret {
+  opacity: 0.6;
+}
+
+.sidebar-content ul ul li,
+.right-sidebar starlight-toc nav > ul {
+  border-inline-start: 1px solid var(--sl-color-gray-5);
+}
+
+.right-sidebar starlight-toc a {
+  padding-inline-start: calc(1rem * var(--depth) + 1rem);
+  font-size: 0.8125rem;
+}
+
+.sidebar-content li a,
+.right-sidebar starlight-toc a {
+  position: relative;
+}
+
+.sidebar-content [aria-current='page'],
+.sidebar-content [aria-current='page']:is(:hover, :focus),
+.right-sidebar starlight-toc a[aria-current='true'] {
+  background: none;
+  color: var(--sl-color-text-accent);
+  font-weight: 650;
+}
+
+.sidebar-content [aria-current='page']::before,
+.right-sidebar starlight-toc a[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(50% - 1px);
+  inset-inline-start: 0;
+  width: 0.5rem;
+  height: 2px;
+  background: currentColor;
+}
+
+.sidebar-content [aria-current='page']::before {
+  inset-inline-start: -0.5rem;
+}
+
+#starlight__search input:focus-visible {
+  outline-offset: -1px;
+}
+
+/* The bars of a small screen. */
+.page .sl-menu-button.sl-menu-button {
+  background: none;
+  color: #eaf3f2;
+}
+
+mobile-starlight-toc nav {
+  border: 0;
+  background: var(--sl-color-bg);
+}
+
+mobile-starlight-toc .toggle {
+  border: 0;
+  padding-inline: 0;
+  background: none;
+  font-weight: 600;
+}
+
+/* Tabs start where the text does. */
+starlight-tabs [role='tablist'] {
+  gap: 1.5rem;
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+
+starlight-tabs .tab > [role='tab'] {
+  padding: 0.375rem 0;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+starlight-tabs .tab > [role='tab'][aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--sl-color-text-accent);
+}
+
+/* The copy button stands on the first line, that of the name when there is one. */
+.expressive-code .frame.has-title:not(.is-terminal) {
+  --button-spacing: 0.4rem;
+}
+
+/* Tables. */
+.sl-markdown-content th {
+  color: var(--sl-color-gray-3);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sl-markdown-content :is(th, td) {
+  border-block-end: 1px solid var(--sl-color-gray-6);
+}
+
+@media (min-width: 50rem) {
+  .sl-markdown-content td code {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 30rem) {
+  .sl-markdown-content :is(th, td):not(:last-child) {
+    padding-inline-end: 0.5rem;
+  }
+
+  .sl-markdown-content :is(th, td):not(:first-child) {
+    padding-inline-start: 0.5rem;
+  }
+}
+
+/* The search: the results are read as a list. */
+#starlight__search {
+  --pagefind-ui-scale: 0.85;
+  --pagefind-ui-border-radius: 0.5rem;
+}
+
+site-search dialog {
+  --sl-color-text-accent: var(--sl-color-accent);
+  color: var(--sl-color-gray-2);
+  border-color: var(--sl-color-gray-5);
+  border-radius: 0.625rem;
+  background: var(--sl-color-bg);
+}

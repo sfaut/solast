@@ -1,0 +1,12 @@
+---
+title: What it does not do
+description: What Solast leaves to the server, and what it keeps as a text.
+---
+
+- **It knows no database.** It does not see that a table, a column or a function does not exist, nor that two types do not go together.
+- **It is more lenient than a server.** It can read a form that a server would refuse, above all in the options of the commands. The server has the last word.
+- **It does not read PL/pgSQL.** The body of such a routine is kept as a text.
+- **It speaks six engines.** For other ones, [`sqlparser`](https://github.com/apache/datafusion-sqlparser-rs) has many dialects.
+- **It is young.** Before v1, a minor version may change the API: the [changelog](https://github.com/sfaut/solast/blob/master/docs/CHANGELOG.md) says how to follow.
+
+A query that a server reads and that Solast refuses is a bug, and [a ticket](https://github.com/sfaut/solast/issues) with its text is welcome.

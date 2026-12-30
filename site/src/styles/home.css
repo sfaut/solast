@@ -1,0 +1,315 @@
+/*
+ * Look of the home page: its colors by role, on those of the manual (theme.css), and what its parts
+ * share. Each part keeps its own rules in its component.
+ */
+
+:root {
+  --__sl-font: 'Mona Sans Variable', sans-serif;
+  --__sl-font-mono: 'Geist Mono Variable', monospace;
+  color-scheme: light;
+  --soft: var(--sl-color-gray-3);
+  --line: #d0dddc;
+  --tint: #f0f3fa;
+  --accent: #2f6cc0;
+  --on-accent: #fff;
+  --focus: var(--accent);
+}
+
+/* The green above keeps the colors of the night, by day too. */
+:root[data-theme='dark'],
+.stage {
+  color-scheme: dark;
+  --line: #234e4c;
+  --tint: #0c3130;
+  --accent: #92bced;
+  --on-accent: #082d2c;
+}
+
+.stage {
+  background: linear-gradient(#042221, #215d5b);
+  color: #eaf3f2;
+  --sl-color-white: #eaf3f2;
+  --sl-color-black: #082d2c;
+  --sl-color-gray-5: #387471;
+  --sl-color-accent: #f3d457;
+  --soft: #c3d9d7;
+  --line: #387471;
+  --tint: #114b49;
+  --focus: #f3d457;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background: var(--sl-color-black);
+  color: var(--sl-color-white);
+  font: 1.0625rem / 1.6 var(--__sl-font);
+}
+
+:is(ul, fieldset, legend) {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2 {
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.375rem, 5vw, 4.5rem);
+  font-stretch: 112%;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-stretch: 108%;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.room {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.head {
+  display: grid;
+  gap: 0.75rem;
+}
+
+:is(.head, .opening) p {
+  color: var(--soft);
+  font-size: 1.1875rem;
+}
+
+:is(.head, .opening) p > span {
+  display: block;
+  text-wrap: balance;
+}
+
+main > section > .room {
+  display: grid;
+  gap: 2rem;
+  padding-block: 4.5rem;
+}
+
+main > section + section {
+  border-block-start: 1px solid var(--line);
+}
+
+header,
+header nav,
+.names,
+.names a,
+footer .room,
+footer nav,
+.for {
+  display: flex;
+  align-items: center;
+}
+
+header a,
+footer a {
+  text-decoration: none;
+}
+
+:is(header, footer) nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+header.room {
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  padding-block: 1.125rem;
+}
+
+header nav {
+  gap: 1.625rem;
+  margin-inline-start: auto;
+  font-weight: 500;
+}
+
+.names {
+  gap: 0.875rem;
+}
+
+.names a {
+  gap: 0.4375rem;
+}
+
+.names strong {
+  font-size: 1.375rem;
+  font-stretch: 112%;
+  font-weight: 750;
+}
+
+.prisme {
+  display: block;
+  width: auto;
+  height: 1.375rem;
+}
+
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27.5rem;
+  align-items: end;
+  gap: 1.5rem 3.5rem;
+  padding-block: 2.25rem 1.75rem;
+}
+
+.opening > div {
+  display: grid;
+  gap: 1.125rem;
+}
+
+.get {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.get h2 {
+  font-size: 0.9375rem;
+  font-stretch: 100%;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.go a {
+  padding: 0.75rem 1.375rem;
+  border-radius: 0.375rem;
+  background: var(--tint);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.go a:hover {
+  background: #215d5b;
+}
+
+.go .first {
+  background: #f3d457;
+  color: #082d2c;
+}
+
+.go .first:hover {
+  background: #f7e08a;
+}
+
+.go .first:focus-visible {
+  outline-color: #eaf3f2;
+}
+
+footer {
+  background: #0e3937;
+  color: #c3d9d7;
+  font-size: 0.875rem;
+  --focus: #f3d457;
+}
+
+footer .room,
+footer nav {
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}
+
+footer .room {
+  padding-block: 1rem;
+}
+
+.for {
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.for .prisme {
+  height: 1rem;
+  color: #eaf3f2;
+}
+
+@media (max-width: 62rem) {
+  .opening {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main > section > .room {
+    padding-block: 3rem;
+  }
+}
+
+/* The links have a line of their own under the name and the mode. */
+@media (max-width: 48rem) {
+  header.room {
+    justify-content: space-between;
+    column-gap: 0.75rem;
+  }
+
+  header nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-inline-start: 0;
+    font-size: 0.9375rem;
+  }
+
+  .names .prisme {
+    height: 1.125rem;
+  }
+
+  .for {
+    margin-inline-start: 0;
+  }
+}

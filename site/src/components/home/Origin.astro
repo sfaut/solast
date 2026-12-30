@@ -1,0 +1,64 @@
+---
+/**
+ * Where Solast comes from, told at the start of the page.
+ */
+import Prisme from '../Prisme.astro'
+---
+
+<section id="origin" aria-labelledby="born">
+  <div class="room">
+    <h2 id="born">
+      Born in <Prisme />
+    </h2>
+    <div>
+      <p>
+        <a href="https://github.com/sfaut/prisme">Prisme</a> is a SQL notebook that queries six
+        engines side by side. Before it runs a query, it has to understand it. For eleven weeks, it
+        asked <a href="https://github.com/apache/datafusion-sqlparser-rs">sqlparser</a>, a fine
+        library to which it owes its first steps.
+      </p>
+      <p>
+        Then the need took a direction of its own: every command of these six engines, the exact
+        version of each server, and a text given back without losing a comma. Solast was written
+        for that, with the servers themselves as judges. It now lives its own life, and is yours to
+        use.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .room {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3em;
+  }
+
+  h2 :global(svg) {
+    height: 1em;
+  }
+
+  .room > div {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+    font-size: 1.1875rem;
+  }
+
+  a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  @media (max-width: 62rem) {
+    .room {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

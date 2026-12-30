@@ -1,0 +1,52 @@
+---
+// Name of the library, with the logo of Prisme, where it was born.
+import Prisme from './Prisme.astro'
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute
+---
+
+<div class="names">
+  <a class="name" href={siteTitleHref} translate="no">
+    {siteTitle}
+  </a>
+  <a class="by" href="https://github.com/sfaut/prisme">
+    by <Prisme />
+  </a>
+</div>
+
+<style>
+  .names,
+  .by {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .names {
+    gap: 0.75rem;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .name {
+    font-size: 1.375rem;
+    font-weight: 750;
+    font-stretch: 112%;
+  }
+
+  .by :global(svg) {
+    display: block;
+    height: 1.125rem;
+    width: auto;
+  }
+
+  @media (max-width: 30rem) {
+    .by {
+      display: none;
+    }
+  }
+</style>

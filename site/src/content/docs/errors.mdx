@@ -1,0 +1,28 @@
+---
+title: Errors
+description: Find what is wrong in a text, where, and read the rest all the same.
+---
+
+import Example from '../../components/Example.astro'
+
+The `errors` of a statement say what is wrong, and where. The reading goes on after a mistake: the tables of a query being typed are already known.
+
+<Example file="errors.rs" mark={['ErrorCode::ExpectedExpression']} />
+
+## A code, not a sentence
+
+An error is a `code` and a `span`. The words are yours, in the language of your users.
+
+| `ErrorCode`                                                                                               | What is wrong                                 |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `Expected`                                                                                                | The word or the sign of `expected` is missing |
+| `ExpectedExpression`, `ExpectedName`, `ExpectedTable`, `ExpectedQuery`, `ExpectedType`, `ExpectedCommand` | A part of this kind is missing                |
+| `ExpectedEnd`                                                                                             | The statement was over, and goes on           |
+| `UnknownStatement`                                                                                        | No statement of the engine starts so          |
+| `UnclosedString`, `UnclosedName`, `UnclosedComment`                                                       | A quote or a comment is left open             |
+| `UnknownCharacter`                                                                                        | A character that SQL does not have            |
+| `TooDeep`                                                                                                 | More levels than the parser reads             |
+
+## What is not an error
+
+A form that the [version](/solast/versions/) does not have is apart, in `version_issues`. A table that does not exist is not seen: the parser reads what is written, and knows no database.

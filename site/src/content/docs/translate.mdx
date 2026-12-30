@@ -1,0 +1,27 @@
+---
+title: Write for another engine
+description: Write a query for another engine, or know what it does not have.
+---
+
+import Example from '../../components/Example.astro'
+import Written from '../../components/Written.astro'
+
+`write_for` gives the text for another dialect: the quotes, the operators, the casts and the limits take the spelling of the target.
+
+<Example file="write.rs" mark={['write_for']} />
+
+The new text is read again in the target. It must give the same tree, or it is refused.
+
+## What is refused
+
+A form that the target does not have is an error, with its place. It is never dropped, nor replaced by something close.
+
+<Example file="refused.rs" mark={['unwrap_err()']} />
+
+## The same query, six engines
+
+<Written from="mysql" text="SELECT `rank`, a <=> b FROM book WHERE signed && !lent LIMIT 5, 10" />
+
+## What stays as it is
+
+The names of the functions and of the types are not translated: `IFNULL` stays `IFNULL`. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.

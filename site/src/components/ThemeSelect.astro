@@ -1,0 +1,117 @@
+---
+/**
+ * The mode of the page, day, system or night: the switch of the home page. The page holds two of
+ * them, in the bar and in the menu of a phone, which show the same choice. The choice is kept under
+ * the name that Starlight reads before it draws the page.
+ */
+const MODES = [
+  {
+    value: 'light',
+    label: 'Day',
+    icon: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
+  },
+  {
+    value: 'auto',
+    label: 'System',
+    icon: '<rect x="3" y="4" width="18" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',
+  },
+  {
+    value: 'dark',
+    label: 'Night',
+    icon: '<path d="M20 14.2A8.5 8.5 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2z"/>',
+  },
+]
+const name = `mode-${crypto.randomUUID()}`
+---
+
+<mode-switch role="radiogroup" aria-label="Mode">
+  {MODES.map(({ value, label, icon }) => (
+    <label>
+      <input type="radio" {name} {value} aria-label={label} checked={value === 'auto'} />
+      <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icon} />
+    </label>
+  ))}
+</mode-switch>
+
+<script>
+  const KEY = 'starlight-theme'
+  const light = matchMedia('(prefers-color-scheme: light)')
+
+  /** Mode kept, that of the system when there is none. */
+  function kept(): string {
+    const mode = localStorage.getItem(KEY)
+    return mode === 'light' || mode === 'dark' ? mode : 'auto'
+  }
+
+  /** Gives the page its mode, and shows it in every switch. */
+  function apply(mode: string) {
+    const system = light.matches ? 'light' : 'dark'
+    document.documentElement.dataset.theme = mode === 'auto' ? system : mode
+    for (const input of document.querySelectorAll<HTMLInputElement>('mode-switch input')) {
+      input.checked = input.value === mode
+    }
+  }
+
+  light.addEventListener('change', () => apply(kept()))
+  for (const input of document.querySelectorAll<HTMLInputElement>('mode-switch input')) {
+    input.addEventListener('change', () => {
+      localStorage.setItem(KEY, input.value === 'auto' ? '' : input.value)
+      apply(input.value)
+    })
+  }
+  apply(kept())
+</script>
+
+<style>
+  mode-switch {
+    display: flex;
+    align-self: center;
+    border-radius: 99px;
+    box-shadow: inset 0 0 0 1.5px var(--sl-color-gray-5);
+  }
+
+  label {
+    display: grid;
+    position: relative;
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  svg {
+    width: 2.125rem;
+    height: 2.125rem;
+    padding: 0.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    border-radius: 99px;
+  }
+
+  [value='light']:checked + svg {
+    background: #efc406;
+    color: #0e3937;
+  }
+
+  [value='auto']:checked + svg {
+    background: var(--sl-color-white);
+    color: var(--sl-color-black);
+  }
+
+  [value='dark']:checked + svg {
+    background: #649ee4;
+    color: #0a2221;
+  }
+
+  :focus-visible + svg {
+    outline: 3px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+</style>

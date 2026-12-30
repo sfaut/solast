@@ -1,0 +1,40 @@
+---
+title: The tree
+description: Go through the tree of a statement, by its fields or whole.
+---
+
+import Example from '../../components/Example.astro'
+
+The tree is made of ordinary Rust structures, in `solast::tree`. They are the same for the six engines: `a::int` and `CAST(a AS int)` both give a `Cast`.
+
+## Reach a place
+
+`match` and `if let` go down the tree, from field to field.
+
+<Example file="match.rs" mark={['StatementKind::Query(query)', 'Body::Select(select)']} />
+
+The main structures:
+
+| Structure | What it holds                                                          |
+| --------- | ---------------------------------------------------------------------- |
+| `Query`   | `with`, `body`, `order_by`, `limit`, `extras`                          |
+| `Body`    | A `Select`, a `Set` (`UNION`…), `Values`, a `Table`                    |
+| `Select`  | `items`, `from`, `filter`, `group_by`, `having`, `windows`…            |
+| `Table`   | A name, a query, a join, a function, with its `alias`                  |
+| `Expr`    | Its `kind`: `Column`, `Literal`, `Binary`, `Function`, `Case`, `Cast`… |
+
+`extras` holds the clauses that one engine alone has, each one under its name: `SETTINGS`, `FOR UPDATE`, `TABLESAMPLE`.
+
+## Go through it whole
+
+`Node::walk` visits every statement, query, table and expression, at any depth. `children` gives those that a node holds itself.
+
+<Example file="walk.rs" mark={['walk']} />
+
+## The same text, another tree
+
+An operator is read as its engine reads it. `||` joins two texts in PostgreSQL, and is an `OR` in MySQL. The priorities follow too.
+
+<Example file="pipes.rs" mark={['LogicalOperator::Concat', 'LogicalOperator::Or']} />
+
+The [settings of the session](/solast/versions/#the-settings-of-a-session) can change this reading.

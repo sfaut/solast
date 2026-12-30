@@ -1,0 +1,17 @@
+---
+title: Playground
+description: Read a text in each engine, and see its tree, its tables and its errors, then the same text for another engine.
+tableOfContents: false
+---
+
+import Reader from '../../components/Reader.astro'
+
+Solast runs in this page: what you write stays here. A node under the pointer lights its place in the text.
+
+<Reader
+  engine="mysql"
+  target="postgresql"
+  text={
+    'SELECT b.title, COUNT(*) AS loans\nFROM book AS b\nJOIN loan ON loan.book_id = b.id\nWHERE b.year > 1950 AND loan.due IS NULL\nGROUP BY b.title -- the shelf that travels\nLIMIT 5, 10'
+  }
+/>
