@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/sfaut/claude-plugins/master/plugins/github-release/schemas/github-release.schema.json
+# Settings of the github-release plugin, written by /github-release:setup.
+# Read by /github-release:publish. Commit this file with the project.
+version: 1                          # version of this format
+project: Solast                     # name in the changelog announcement and the tag message
+repository: sfaut/solast            # GitHub repository of the releases
+branch: master                      # main branch, the one released
+languages:
+  changelog: en                     # language of the changelog and the release notes
+  summary: fr                       # language of the submission and the reports for the maintainer
+changelog:
+  file: docs/CHANGELOG.md           # newest version first
+dependencies:                       # one entry per ecosystem and folder
+  - ecosystem: cargo
+    cwd: .                          # folder to run the commands from, the root of the project by default
+    outdated: cargo update --dry-run --verbose   # only reads: also run by --dry-run
+    update: cargo update
+    audit: cargo audit              # needs `cargo install cargo-audit --locked`
+    manifests: [Cargo.toml]         # constraints to raise, major versions included
+  - ecosystem: cargo
+    cwd: site/wasm
+    outdated: cargo update --dry-run --verbose
+    update: cargo update
+    audit: cargo audit
+    manifests: [Cargo.toml]
+  - ecosystem: npm
+    cwd: site
+    outdated: npm outdated
+    update: npm install
+    audit: npm audit
+    manifests: [package.json]
+version_bump:                       # how the version of the project is raised
+  - file: Cargo.toml                # file edited by hand, then its lock updated
+    key: package.version
+    then: cargo update --workspace
+  - run: cargo update --workspace --manifest-path site/wasm/Cargo.toml   # its lock holds the version of Solast
+services: ""                        # none; if the checks need some: docker compose up --detach --wait
+checks:                             # all run before anything is pushed; only exit code 0 passes
+  - cargo fmt
+  - cargo clippy --all-targets --all-features -- --deny warnings
+  - cargo test --all-features
+  - rustup run --install 1.88 cargo build   # the version of `rust-version`, in Cargo.toml
+  - cargo build --release --target wasm32-unknown-unknown --example wasm
+  - node examples/wasm.mjs
+  - cargo package --allow-dirty     # the package for crates.io, built without sending it
+  - run: npm ci
+    cwd: site
+  - run: npm run wasm
+    cwd: site
+  - run: npm run type-check
+    cwd: site
+  - run: npm run build
+    cwd: site
+docs:                               # "file#section", empty to skip
+  held_back: "docs/DEVELOPER.md#Held-back dependencies"
+  advisories: "docs/DEVELOPER.md#Known advisories"
+  workarounds: ["docs/DEVELOPER.md#Workarounds"]
+  upstream_drafts: docs/upstream    # ticket drafts reproducing the bugs worked around
+ci:
+  skip_push: false                  # the push runs the tests: the release only puts the site online
+  prerelease: false                 # true: published as a pre-release, turned into a release by the CI once its files are attached
+  artifacts: []                     # files the CI must attach to the release, none: Solast is a library
