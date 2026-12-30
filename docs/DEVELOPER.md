@@ -38,6 +38,8 @@ site/            the site
 4. When a version brought it, give its bound (`parser/features.rs`).
 5. When another engine lacks it, `forms.rs` says so: it is refused there, never written as it is.
 
+The priorities of the operators (`parser/precedence.rs`) are tried with expressions drawn at random: the server must give the same value to an expression and to the same one between the parentheses of its tree (`tests/integration/priorities.rs`).
+
 A server can read a text without running it: with a last `)` added, it reads the whole text, then stops at the `)`.
 
 ## Adding an engine

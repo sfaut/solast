@@ -14,7 +14,7 @@ use crate::dialect::Engine;
 pub(super) struct Levels {
     /// `:=`.
     pub(super) assign: u8,
-    /// `->` of a lambda, and `->` on JSON in DuckDB.
+    /// `->` of a lambda.
     pub(super) arrow: u8,
     /// `a ? b : c` (ClickHouse).
     pub(super) ternary: u8,
@@ -41,7 +41,7 @@ pub(super) struct Levels {
     pub(super) power: u8,
     /// `||` that joins strings.
     pub(super) concat: u8,
-    /// `->` on JSON, but in DuckDB.
+    /// `->` on JSON.
     pub(super) json: u8,
     pub(super) at_time_zone: u8,
     /// Sign, `~`.
@@ -54,7 +54,7 @@ pub(super) const POSTFIX: u8 = 40;
 
 /// Above the tests (`IN`, `BETWEEN`), whose words mean something else in
 /// `POSITION(a IN b)` and in the bounds of a frame.
-pub(super) const POSITION: u8 = 11;
+pub(super) const POSITION: u8 = 10;
 
 const MYSQL: Levels = Levels {
     assign: 1,
@@ -98,6 +98,16 @@ const POSTGRESQL: Levels = Levels {
     ..MYSQL
 };
 
+/// Read from DuckDB 2.0.1 itself, whose parser is no longer that of PostgreSQL
+/// (`json_serialize_sql`, 2026-12-30).
+const DUCKDB: Levels = Levels {
+    arrow: 10,
+    other: 10,
+    concat: 10,
+    json: 10,
+    ..POSTGRESQL
+};
+
 const SQLITE: Levels = Levels {
     is: 8,
     equality: 8,
@@ -130,8 +140,8 @@ const CLICKHOUSE: Levels = Levels {
 pub(super) fn levels(engine: Engine) -> &'static Levels {
     match engine {
         Engine::MySql | Engine::MariaDb => &MYSQL,
-        // DuckDB differs by `->`, read as an arrow (`arrow`), not as `json`.
-        Engine::Postgresql | Engine::Duckdb => &POSTGRESQL,
+        Engine::Postgresql => &POSTGRESQL,
+        Engine::Duckdb => &DUCKDB,
         Engine::Sqlite => &SQLITE,
         Engine::Clickhouse => &CLICKHOUSE,
     }
