@@ -1,10 +1,10 @@
 /**
  * What the site gives to a language model, written at the end of the build: each page of the manual
- * in Markdown, beside its address (`tree.md` for `tree/`), and `llms.txt`, which lists them
+ * in Markdown, beside its address (`tree.md` for `tree/`), the guide, and `llms.txt`, which lists them
  * (https://llmstxt.org).
  */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 
 import type { AstroIntegration } from 'astro'
 
@@ -47,6 +47,7 @@ export const markdown = (parts: Part[], home: string): AstroIntegration => ({
           throw new Error(`A link to a page that does not exist: ${href}`)
         return `${home}${isWritten ? `${name}.md` : path}${hash === undefined ? '' : `#${hash}`}`
       }
+      copyFileSync('../docs/GUIDE.md', new URL('guide.md', dir))
       const told = new Map<string, string>()
       for (const name of names) {
         const page = toMarkdown(readFileSync(new URL(`${name}/index.html`, dir), 'utf8'), link)
@@ -79,6 +80,8 @@ for statement in script.statements() {
     println!("{:#?}", statement.tree);
 }
 \`\`\`
+
+Start with the [guide](${home}guide.md): which call for which need, and what goes wrong easily.
 
 ${parts
   .map(({ label, items }) => {

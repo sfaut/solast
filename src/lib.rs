@@ -7,6 +7,10 @@
 //! each use.
 //!
 //! The package depends on no other crate.
+//!
+//! `docs/GUIDE.md` says which call answers which need, and what goes wrong
+//! easily. The manual is at <https://sfaut.github.io/solast/>; a language
+//! model reads it from <https://sfaut.github.io/solast/llms.txt>.
 
 mod dialect;
 mod edit;
@@ -41,3 +45,8 @@ pub use writing::Unsupported;
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct Readme;
+
+/// The examples of `docs/GUIDE.md`, run as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../docs/GUIDE.md")]
+struct Guide;
