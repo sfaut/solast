@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "github-tickets@sfaut-plugins": true,
+    "github-release@sfaut-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "sfaut-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "sfaut/claude-plugins"
+      }
+    }
+  }
+}
