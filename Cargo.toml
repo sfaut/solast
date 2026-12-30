@@ -28,3 +28,8 @@ ts-rs = { version = "12.0.1", optional = true }
 [[test]]
 name = "integration"
 path = "tests/integration/main.rs"
+
+# Module for a page: `examples/wasm.mjs` calls it.
+[[example]]
+name = "wasm"
+crate-type = ["cdylib"]

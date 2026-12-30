@@ -4,6 +4,7 @@ mod common;
 mod edit;
 mod lexer;
 mod query;
+mod readme;
 mod script;
 mod shape;
 mod statement;

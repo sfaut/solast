@@ -14,7 +14,7 @@ How Solast is made, and how to change it. `README.md` is for who uses it.
 ```
 src/             the package
 keywords/        words of each engine, with their versions; build.rs makes Rust tables of them
-examples/        tree (shows the tree of a text), write (writes it for another engine)
+examples/        tree (shows the tree of a text), write (writes it for another engine), wasm (module for a page, and its JavaScript)
 tests/fixtures/  reference texts: commands.sql (every command), forms.sql (forms inside the queries)
 tests/integration/
 site/            the site
