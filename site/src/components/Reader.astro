@@ -131,7 +131,7 @@ const answer = read(text, { engine }, target ? [{ engine: target }] : [])
     part.addEventListener('click', async ({ target }) => {
       const what = (target as HTMLElement).closest<HTMLElement>('[data-copy]')?.dataset.copy
       if (!what) return
-      const text = what === 'link' ? link() : written!.textContent!
+      const text = what === 'link' ? link() : written!.querySelector('pre')!.textContent!
       await navigator.clipboard.writeText(text)
       copied!.textContent = 'Copied'
     })

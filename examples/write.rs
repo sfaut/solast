@@ -1,10 +1,11 @@
 //! Writes each line of the standard input for another engine:
 //! `echo 'SELECT a::int' | cargo run --example write -- postgresql mysql`.
-//! What the target does not have goes to the standard error.
+//! What the target does not have goes to the standard error, and so do the
+//! warnings.
 
 use std::io::BufRead;
 
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 fn main() {
     let engines: Vec<Engine> = std::env::args()
@@ -16,9 +17,15 @@ fn main() {
         std::process::exit(2);
     };
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-        match Script::new(&line, Dialect::latest(from)).write_for(Dialect::latest(to)) {
-            Ok(edited) => println!("{}", edited.text),
-            Err(forms) => eprintln!("{line}\n    no equal spelling: {}", forms[0].what),
+        let script = Script::new(&line, Dialect::latest(from));
+        match script.write_for(Dialect::latest(to), WriteOptions::default()) {
+            Ok(written) => {
+                println!("{}", written.text);
+                for warning in written.warnings {
+                    eprintln!("    warning: {warning}");
+                }
+            }
+            Err(errors) => eprintln!("{line}\n    {}", errors[0]),
         }
     }
 }

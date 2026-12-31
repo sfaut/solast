@@ -29,3 +29,4 @@ SELECT count(ORDER BY a) FROM t
 SELECT a FROM t 'y'
 SELECT a FROM t 'y' WHERE a = 1
 SELECT a FROM t WHERE a IN ((SELECT b FROM u), 1)
+SELECT SUBSTRING(a, 3, 5), TRIM(a, 'x'), LTRIM(a, 'x'), INSTR(a, 'x') FROM t

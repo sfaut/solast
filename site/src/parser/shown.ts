@@ -3,7 +3,7 @@
  * reader types.
  */
 
-import { type Answer, errorText, type Span } from './parser.ts'
+import { type Answer, errorText, type Span, type Told } from './parser.ts'
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 
@@ -71,13 +71,18 @@ export function findingsHtml({ statements, version, unsupported }: Answer, text:
 export function writtenHtml({ written, statements }: Answer): string {
   if (statements.some(({ errors }) => errors.length > 0))
     return '<p>The text has errors: they are to be corrected first.</p>'
-  const [{ text, refused }] = written as [Answer['written'][number]]
-  if (text !== null) return `<pre>${escape(text)}</pre>`
-  const forms = refused
-    .map(
-      ({ what, span }) =>
-        `<li><button type="button" data-start="${span.start}" data-end="${span.end}"><code>${escape(what)}</code></button></li>`,
+  const [{ text, refused, warnings }] = written as [Answer['written'][number]]
+  const list = (all: Told[], shown: (one: Told) => string) => {
+    const each = all.map(
+      (one) =>
+        `<li><button type="button" data-start="${one.span.start}" data-end="${one.span.end}">${shown(one)}</button></li>`,
     )
-    .join('')
-  return `<p>This engine has no equal for:</p><ul>${forms}</ul>`
+    return `<ul>${each.join('')}</ul>`
+  }
+  if (text === null) {
+    const forms = list(refused, ({ what }) => `<code>${escape(what)}</code>`)
+    return `<p>This engine has no equal for:</p>${forms}`
+  }
+  const told = list(warnings, ({ message }) => escape(message))
+  return `<pre>${escape(text)}</pre>${warnings.length > 0 ? `<p>To be checked:</p>${told}` : ''}`
 }

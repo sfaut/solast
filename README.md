@@ -408,23 +408,43 @@ SELECT "title" FROM book LIMIT 10 OFFSET 5
 ```
 
 ```rust
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WarningKind, WriteOptions};
 
+let options = WriteOptions::default();
 let mysql = Dialect::latest(Engine::MySql);
 let postgresql = Dialect::latest(Engine::Postgresql);
 
 let script = Script::new("SELECT `title` FROM book LIMIT 5, 10", mysql);
 assert_eq!(
-    script.write_for(postgresql).unwrap().text,
+    script.write_for(postgresql, options).unwrap().text,
     r#"SELECT "title" FROM book LIMIT 10 OFFSET 5"#,
 );
 
-// What the target does not have is an error, never an approximation.
+// A function takes its canonical form, then the spelling of the target. What
+// may give another value there is told.
+let script = Script::new("SELECT SUBSTR(title, 3), TRIM('xy' FROM title) FROM book", mysql);
+let written = script.write_for(postgresql, options).unwrap();
+assert_eq!(
+    written.text,
+    "SELECT SUBSTRING(title FROM 3), TRIM(BOTH 'xy' FROM title) FROM book",
+);
+assert_eq!(written.warnings[0].kind, WarningKind::TrimCharacters);
+println!("{}", written.warnings[0].message);
+
+// What the target does not have is an error.
 let script = Script::new("SELECT * FROM book PROCEDURE ANALYSE()", Dialect::latest(Engine::MariaDb));
-assert!(script.write_for(postgresql).is_err());
+assert!(script.write_for(postgresql, options).is_err());
 ```
 
-The spelling changes: quotes, operators, casts, limits, words between arguments (`SUBSTRING(a FROM 3)`). The names of the functions and of the types stay as they are.
+The spelling changes: quotes, operators, casts, limits, and the functions that Solast knows under several names. The other functions stay as they are, with a warning when the target has none of this name, and so do the types.
+
+| `WriteOptions` | Default | Effect |
+| -------------- | ------- | ------ |
+| `canonical`    | `true`  | `SUBSTR(a, 3)` becomes a `SUBSTRING`, even when the target reads `SUBSTR` |
+| `verbose`      | `true`  | `SUBSTRING(a FROM 3)` rather than `SUBSTRING(a, 3)`, where the target reads it |
+| `strict`       | `false` | A warning is an error |
+
+They count for the engine of the text too. Without `canonical` nor `verbose`, a text written for its own engine and version stays as it is.
 
 ## Use in WebAssembly
 
@@ -433,7 +453,7 @@ Solast runs in a page, without a server. This module writes a query of MySQL for
 ```rust
 use std::cell::RefCell;
 
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 thread_local! {
     /// Text exchanged with JavaScript, in UTF-8.
@@ -456,8 +476,8 @@ pub extern "C" fn translate() -> usize {
     TEXT.with_borrow_mut(|text| {
         let query = String::from_utf8_lossy(text);
         let written = Script::new(&query, Dialect::latest(Engine::MySql))
-            .write_for(Dialect::latest(Engine::Postgresql))
-            .map_or_else(|_| String::new(), |edited| edited.text);
+            .write_for(Dialect::latest(Engine::Postgresql), WriteOptions::default())
+            .map_or_else(|_| String::new(), |written| written.text);
         *text = written.into_bytes();
         text.len()
     })

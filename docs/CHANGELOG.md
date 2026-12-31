@@ -4,10 +4,19 @@ Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a mino
 
 ## Unreleased
 
+### ⚠️ Changes to follow
+
+- **`write_for` takes its options**: `script.write_for(target)` becomes `script.write_for(target, WriteOptions::default())`. It gives a `Written`, with the text, its warnings and `origin`. Its errors are `Warning`s, with a `kind` to test and a `message` to show, in place of `Unsupported`: the form is `error.span.of(text)`.
+
+### ✨ New features
+
+- **Functions written for another engine**: `SUBSTRING`, `TRIM` and `POSITION`, under any of their names (`SUBSTR`, `MID`, `LTRIM`, `LOCATE`, `INSTR`...), take a canonical form, then the spelling of the target. `SUBSTR(a FROM 3)` becomes `SUBSTRING(a FROM 3)` for PostgreSQL, and `POSITION('x' IN a)` becomes `INSTR(a, 'x')` for SQLite. A function that the target does not have is written with those it has: `toStartOfMonth(a)` of ClickHouse becomes `CAST(DATE_FORMAT(a, '%Y-%m-01') AS DATE)` for MySQL.
+- **Warnings**: what may give another value in the target is told with its place, as `TRIM(BOTH 'xy' FROM a)`, which cuts the whole string in MySQL and each of its characters in PostgreSQL. A function that the target does not have, as `cityHash64` for MySQL, is told too, where it was written without a word.
+- **Options of the writing**: `canonical` (`SUBSTR` becomes `SUBSTRING`), `verbose` (`FROM` and `FOR` rather than commas) and `strict` (a warning is an error). They count for the engine of the text too.
+
 ### 🐛 Fixes
 
-- **Writing for another engine**: the functions with words between their arguments are written for the engines that have them, instead of being refused: `SUBSTRING(a FROM 3 FOR 5)`, `TRIM(BOTH 'x' FROM a)`, `POSITION('x' IN a)`, `CONVERT(a USING utf8mb4)`. Where only commas are read, `SUBSTRING(a FROM 3 FOR 5)` becomes `SUBSTRING(a, 3, 5)`.
-- **Writing for another engine**: `SUBSTR(a FROM 3)`, `SUBSTRING(a FROM 'x.')`, `POSITION(a, 'x')` and `TRIM(LEADING FROM a)` are no longer written as they are for an engine that refuses them or reads them another way.
+- **Writing for another engine**: `CONVERT(a USING utf8mb4)` and `CHAR(65 USING utf8mb4)` go from MySQL to MariaDB and back. `SUBSTRING(a FROM 'x.')` of PostgreSQL and `POSITION(a, 'x', 3)` of ClickHouse are refused for the engines that read them another way.
 
 ## v0.1.0 (2026-12-31)
 

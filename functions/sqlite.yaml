@@ -1,0 +1,121 @@
+# Functions of SQLite, asked name by name to the libraries of sqlite.org.
+#
+# Versions tried: 3.26.0, 3.33.0, 3.34.0, 3.35.0, 3.38.0, 3.40.0, 3.42.0,
+# 3.44.0, 3.46.0, 3.48.0, 3.50.0, 3.54.1.
+#
+# `since` is the first version tried that has the function, and `until` the
+# first one that no longer has it. The format is that of keywords/.
+
+functions:
+  - abs
+  - { name: acos, since: '3.35.0' }
+  - { name: acosh, since: '3.42.0' }
+  - { name: asin, since: '3.35.0' }
+  - { name: asinh, since: '3.42.0' }
+  - { name: atan, since: '3.35.0' }
+  - { name: atan2, since: '3.35.0' }
+  - { name: atanh, since: '3.42.0' }
+  - avg
+  - { name: ceil, since: '3.35.0' }
+  - { name: ceiling, since: '3.35.0' }
+  - char
+  - coalesce
+  - { name: concat, since: '3.44.0' }
+  - { name: concat_ws, since: '3.44.0' }
+  - { name: cos, since: '3.35.0' }
+  - { name: cosh, since: '3.35.0' }
+  - count
+  - cume_dist
+  - date
+  - datetime
+  - { name: degrees, since: '3.35.0' }
+  - dense_rank
+  - { name: exp, since: '3.35.0' }
+  - first_value
+  - { name: floor, since: '3.35.0' }
+  - { name: format, since: '3.38.0' }
+  - glob
+  - group_concat
+  - hex
+  - highlight
+  - { name: if, since: '3.48.0' }
+  - ifnull
+  - { name: iif, since: '3.33.0' }
+  - instr
+  - json
+  - { name: jsonb_insert, since: '3.46.0' }
+  - { name: jsonb_object, since: '3.46.0' }
+  - { name: jsonb_set, since: '3.46.0' }
+  - json_array
+  - { name: json_array_insert, since: '3.54.1' }
+  - json_array_length
+  - json_each
+  - json_extract
+  - json_group_array
+  - json_group_object
+  - json_insert
+  - json_object
+  - { name: json_pretty, since: '3.46.0' }
+  - json_quote
+  - json_remove
+  - json_replace
+  - json_set
+  - json_tree
+  - json_type
+  - json_valid
+  - lag
+  - last_value
+  - lead
+  - length
+  - like
+  - { name: ln, since: '3.35.0' }
+  - { name: log, since: '3.35.0' }
+  - { name: log10, since: '3.35.0' }
+  - { name: log2, since: '3.35.0' }
+  - lower
+  - ltrim
+  - match
+  - max
+  - { name: median, since: '3.54.1' }
+  - min
+  - { name: mod, since: '3.35.0' }
+  - nth_value
+  - ntile
+  - nullif
+  - { name: octet_length, since: '3.44.0' }
+  - { name: percentile_cont, since: '3.54.1' }
+  - { name: percentile_disc, since: '3.54.1' }
+  - percent_rank
+  - { name: pi, since: '3.35.0' }
+  - { name: pow, since: '3.35.0' }
+  - { name: power, since: '3.35.0' }
+  - printf
+  - quote
+  - { name: radians, since: '3.35.0' }
+  - random
+  - rank
+  - replace
+  - round
+  - row_number
+  - rtrim
+  - { name: sign, since: '3.35.0' }
+  - { name: sin, since: '3.35.0' }
+  - { name: sinh, since: '3.35.0' }
+  - { name: sqrt, since: '3.35.0' }
+  - strftime
+  - { name: string_agg, since: '3.44.0' }
+  - substr
+  - { name: substring, since: '3.34.0' }
+  - sum
+  - { name: tan, since: '3.35.0' }
+  - { name: tanh, since: '3.35.0' }
+  - time
+  - { name: timediff, since: '3.44.0' }
+  - total
+  - trim
+  - { name: trunc, since: '3.42.0' }
+  - typeof
+  - { name: unhex, since: '3.42.0' }
+  - unicode
+  - { name: unistr, since: '3.50.0' }
+  - upper

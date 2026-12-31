@@ -38,7 +38,7 @@ for statement in script.statements() {
 | Limit the rows of a query | `Edit::new(&script).set_limit(query, 100)` |
 | Put a query in place of a table | `Edit::new(&script).add_cte(query, "book", "SELECT ...")` |
 | Change any part of a text | `edit.replace(span, "...")`, `insert`, `remove`, then `finish()` |
-| Write a query for another engine | `script.write_for(target)` |
+| Write a query for another engine | `script.write_for(target, WriteOptions::default())` |
 | Quote a name or a string | `dialect.quote_name(name)`, `dialect.quote_string(value)` |
 
 ## What goes wrong easily
@@ -49,7 +49,8 @@ for statement in script.statements() {
 - **A version out of those supported is accepted**, and read as the nearest one: `dialect.warning()` says so.
 - **Change a query with `Edit`**, never by searching words in its text: `LIMIT` can stand in a string, a comment or a subquery.
 - **The spans of an `Edit` are those of the first text**, even after several changes. Make them all, then call `finish()` once.
-- **`write_for` gives an error for what the target does not have**: show it, and do not fall back on the first text. The names of functions and types stay as they are.
+- **`write_for` gives an error for what the target does not have**: show it, and do not fall back on the first text.
+- **It gives warnings with its text** for what may give another value in the target: show them, or ask for `strict` to refuse the text. The functions that it does not know, and the types, stay as they are.
 - **Solast knows no database**: neither whether a table exists, nor the type of a column.
 
 ## Accept only what reads
@@ -113,15 +114,15 @@ assert_eq!(
 ## Write for another engine, or say why not
 
 ```rust
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 fn for_sqlite(text: &str) -> Result<String, String> {
     let script = Script::new(text, Dialect::latest(Engine::MySql));
-    match script.write_for(Dialect::latest(Engine::Sqlite)) {
+    match script.write_for(Dialect::latest(Engine::Sqlite), WriteOptions::default()) {
         Ok(written) => Ok(written.text),
-        Err(forms) => Err(forms
+        Err(errors) => Err(errors
             .iter()
-            .map(|form| format!("{} at byte {}", form.what, form.span.start))
+            .map(|error| format!("{error}, at byte {}", error.span.start))
             .collect::<Vec<_>>()
             .join(", ")),
     }
@@ -131,5 +132,5 @@ assert_eq!(
     for_sqlite("SELECT a <=> b FROM book"),
     Ok("SELECT a IS b FROM book".to_string()),
 );
-assert_eq!(for_sqlite("SELECT a DIV b"), Err("DIV at byte 9".to_string()));
+assert_eq!(for_sqlite("SELECT a DIV b"), Err("SQLite has no equal for `DIV`, at byte 9".to_string()));
 ```

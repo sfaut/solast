@@ -1,4 +1,4 @@
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WarningKind, WriteOptions};
 
 fn main() {
     let script = Script::new(
@@ -6,7 +6,8 @@ fn main() {
         Dialect::latest(Engine::Clickhouse),
     );
     let refused = script
-        .write_for(Dialect::latest(Engine::MySql))
+        .write_for(Dialect::latest(Engine::MySql), WriteOptions::default())
         .unwrap_err();
-    assert_eq!(refused[0].what, "FINAL");
+    assert_eq!(refused[0].kind, WarningKind::Unsupported);
+    assert_eq!(refused[0].message, "MySQL has no equal for `FINAL`");
 }

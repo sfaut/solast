@@ -1,0 +1,2196 @@
+# Functions of ClickHouse, read from `system.functions` and
+# `system.table_functions`, and the names of the grammar asked one by one. A
+# name counts with its case, unless `any_case` says otherwise.
+#
+# Versions tried: 25.3.1.2703, 25.8.33.6, 26.3.83.10, 26.8.72.6, 26.12.4.14.
+#
+# `since` is the first version tried that has the function, and `until` the
+# first one that no longer has it. The format is that of keywords/.
+
+functions:
+  - { name: abs, any_case: true }
+  - accurateCast
+  - accurateCastOrDefault
+  - accurateCastOrNull
+  - { name: acos, any_case: true }
+  - acosh
+  - { name: adddate, any_case: true }
+  - addDays
+  - addHours
+  - addInterval
+  - addMicroseconds
+  - addMilliseconds
+  - addMinutes
+  - addMonths
+  - addNanoseconds
+  - addQuarters
+  - addressToLine
+  - addressToLineWithInlines
+  - addressToSymbol
+  - addSeconds
+  - addTupleOfIntervals
+  - addWeeks
+  - addYears
+  - aes_decrypt_mysql
+  - aes_encrypt_mysql
+  - { name: age, any_case: true }
+  - aggThrow
+  - { name: AIClassify, since: '26.8.72.6' }
+  - { name: aiClassify, since: '26.8.72.6' }
+  - { name: AIEmbed, since: '26.8.72.6' }
+  - { name: aiEmbed, since: '26.8.72.6' }
+  - { name: AIExtract, since: '26.8.72.6' }
+  - { name: aiExtract, since: '26.8.72.6' }
+  - { name: AIFilter, since: '26.8.72.6' }
+  - { name: aiFilter, since: '26.8.72.6' }
+  - { name: AIGenerate, since: '26.8.72.6' }
+  - { name: aiGenerate, since: '26.8.72.6' }
+  - { name: AIRedact, since: '26.8.72.6' }
+  - { name: aiRedact, since: '26.8.72.6' }
+  - { name: AISimilarity, since: '26.8.72.6' }
+  - { name: aiSimilarity, since: '26.8.72.6' }
+  - { name: AITranslate, since: '26.8.72.6' }
+  - { name: aiTranslate, since: '26.8.72.6' }
+  - alphaTokens
+  - { name: analysisofvariance, any_case: true }
+  - and
+  - { name: anova, any_case: true }
+  - any
+  - anyHeavy
+  - anyLast
+  - anyLastRespectNulls
+  - anyLast_respect_nulls
+  - anyRespectNulls
+  - anyValueRespectNulls
+  - any_respect_nulls
+  - { name: any_value, any_case: true }
+  - { name: any_value_respect_nulls, any_case: true }
+  - appendTrailingCharIfAbsent
+  - { name: approx_top_count, any_case: true }
+  - { name: approx_top_k, any_case: true }
+  - { name: approx_top_sum, any_case: true }
+  - { name: arbitrary, since: '26.12.4.14', any_case: true }
+  - { name: areaCartesian, since: '26.3.83.10' }
+  - { name: areaSpherical, since: '26.3.83.10' }
+  - { name: argAndMax, since: '26.3.83.10' }
+  - { name: argAndMin, since: '26.3.83.10' }
+  - argMax
+  - argMin
+  - array
+  - arrayAll
+  - arrayAUC
+  - arrayAUCPR
+  - { name: arrayAutocorrelation, since: '26.8.72.6' }
+  - arrayAvg
+  - { name: arrayBottomK, since: '26.8.72.6' }
+  - { name: arrayCombinations, since: '26.12.4.14' }
+  - arrayCompact
+  - arrayConcat
+  - arrayCount
+  - arrayCumSum
+  - arrayCumSumNonNegative
+  - arrayDifference
+  - arrayDistinct
+  - arrayDotProduct
+  - arrayElement
+  - arrayElementOrNull
+  - arrayEnumerate
+  - arrayEnumerateDense
+  - arrayEnumerateDenseRanked
+  - arrayEnumerateUniq
+  - arrayEnumerateUniqRanked
+  - { name: arrayExcept, since: '26.3.83.10' }
+  - arrayExists
+  - arrayFill
+  - arrayFilter
+  - arrayFirst
+  - arrayFirstIndex
+  - arrayFirstOrNull
+  - arrayFlatten
+  - { name: arrayFlattenedLength, since: '26.12.4.14' }
+  - arrayFold
+  - arrayIntersect
+  - arrayJaccardIndex
+  - arrayJoin
+  - arrayLast
+  - arrayLastIndex
+  - arrayLastOrNull
+  - { name: arrayLevenshteinDistance, since: '25.8.33.6' }
+  - { name: arrayLevenshteinDistanceWeighted, since: '25.8.33.6' }
+  - arrayMap
+  - arrayMax
+  - { name: arrayMaxIndex, since: '26.12.4.14' }
+  - arrayMin
+  - { name: arrayMinIndex, since: '26.12.4.14' }
+  - arrayNormalizedGini
+  - { name: arrayPackBitGroupsToFixedString, since: '26.12.4.14' }
+  - { name: arrayPackBitGroupsToString, since: '26.12.4.14' }
+  - { name: arrayPackBitGroupsToUInt64, since: '26.12.4.14' }
+  - { name: arrayPackBitsToFixedString, since: '26.12.4.14' }
+  - { name: arrayPackBitsToString, since: '26.12.4.14' }
+  - { name: arrayPackBitsToUInt64, since: '26.12.4.14' }
+  - { name: arrayPartialPermutations, since: '26.12.4.14' }
+  - arrayPartialReverseSort
+  - { name: arraypartialshuffle, any_case: true }
+  - arrayPartialSort
+  - { name: arrayPermutations, since: '26.12.4.14' }
+  - arrayPopBack
+  - arrayPopFront
+  - arrayPRAUC
+  - arrayProduct
+  - arrayPushBack
+  - arrayPushFront
+  - arrayRandomSample
+  - arrayReduce
+  - arrayReduceInRanges
+  - { name: arrayRemove, since: '26.3.83.10' }
+  - { name: arrayRemoveAt, since: '26.12.4.14' }
+  - arrayResize
+  - arrayReverse
+  - arrayReverseFill
+  - arrayReverseSort
+  - arrayReverseSplit
+  - arrayROCAUC
+  - arrayRotateLeft
+  - arrayRotateRight
+  - arrayShiftLeft
+  - arrayShiftRight
+  - arrayShingles
+  - { name: arrayshuffle, any_case: true }
+  - { name: arraySimilarity, since: '25.8.33.6' }
+  - arraySlice
+  - arraySort
+  - arraySplit
+  - arrayStringConcat
+  - arraySum
+  - arraySymmetricDifference
+  - { name: arrayTopK, since: '26.8.72.6' }
+  - { name: arrayTranspose, since: '26.8.72.6' }
+  - { name: arrayTreePreorder, since: '26.12.4.14' }
+  - arrayUnion
+  - arrayUniq
+  - arrayWithConstant
+  - arrayZip
+  - arrayZipUnaligned
+  - { name: array_agg, any_case: true }
+  - { name: array_concat_agg, any_case: true }
+  - { name: array_position, since: '26.12.4.14' }
+  - { name: array_remove, since: '26.3.83.10', any_case: true }
+  - { name: array_to_string, since: '26.8.72.6', any_case: true }
+  - { name: array_union, since: '26.12.4.14', any_case: true }
+  - { name: arrowFlight, since: '26.3.83.10' }
+  - { name: arrowflight, since: '25.8.33.6' }
+  - { name: ascii, any_case: true }
+  - { name: asin, any_case: true }
+  - asinh
+  - { name: assignCentroid, since: '26.12.4.14' }
+  - assumeNotNull
+  - { name: atan, any_case: true }
+  - { name: atan2, any_case: true }
+  - atanh
+  - { name: authenticatedUser, since: '26.3.83.10' }
+  - { name: authUser, since: '26.3.83.10' }
+  - { name: avg, any_case: true }
+  - { name: avg2, since: '26.3.83.10', any_case: true }
+  - avgWeighted
+  - azureBlobStorage
+  - azureBlobStorageCluster
+  - bar
+  - { name: base32Decode, since: '25.8.33.6' }
+  - { name: base32Encode, since: '25.8.33.6' }
+  - base58Decode
+  - base58Encode
+  - base64Decode
+  - base64Encode
+  - base64URLDecode
+  - base64URLEncode
+  - basename
+  - { name: bech32Decode, since: '25.8.33.6' }
+  - { name: bech32Encode, since: '25.8.33.6' }
+  - { name: bigquery, since: '26.8.72.6' }
+  - { name: bin, any_case: true }
+  - bitAnd
+  - bitCount
+  - bitHammingDistance
+  - bitmapAnd
+  - bitmapAndCardinality
+  - bitmapAndnot
+  - bitmapAndnotCardinality
+  - bitmapBuild
+  - bitmapCardinality
+  - bitmapContains
+  - bitmapHasAll
+  - bitmapHasAny
+  - bitmapMax
+  - bitmapMin
+  - bitmapOr
+  - bitmapOrCardinality
+  - bitmapSubsetInRange
+  - bitmapSubsetLimit
+  - bitmapToArray
+  - bitmapTransform
+  - bitmapXor
+  - bitmapXorCardinality
+  - bitmaskToArray
+  - bitmaskToList
+  - bitNot
+  - bitOr
+  - bitPositionsToArray
+  - bitRotateLeft
+  - bitRotateRight
+  - bitShiftLeft
+  - bitShiftRight
+  - bitSlice
+  - bitTest
+  - bitTestAll
+  - bitTestAny
+  - { name: bitwise_and, since: '26.12.4.14', any_case: true }
+  - { name: bitwise_and_agg, since: '26.12.4.14', any_case: true }
+  - { name: bitwise_or, since: '26.12.4.14', any_case: true }
+  - { name: bitwise_or_agg, since: '26.12.4.14', any_case: true }
+  - { name: bitwise_xor, since: '26.12.4.14', any_case: true }
+  - { name: bitwise_xor_agg, since: '26.12.4.14', any_case: true }
+  - bitXor
+  - { name: bit_and, any_case: true }
+  - { name: bit_or, any_case: true }
+  - { name: bit_xor, any_case: true }
+  - BLAKE3
+  - blockNumber
+  - blockSerializedSize
+  - blockSize
+  - { name: bool_and, since: '26.12.4.14', any_case: true }
+  - { name: bool_or, since: '26.12.4.14', any_case: true }
+  - boundingRatio
+  - buildId
+  - byteHammingDistance
+  - byteSize
+  - { name: byteslice, any_case: true }
+  - { name: byteswap, any_case: true }
+  - { name: cardinality, since: '26.8.72.6', any_case: true }
+  - { name: caseFoldUTF8, since: '26.3.83.10' }
+  - caseWithExpr
+  - caseWithExpression
+  - caseWithoutExpr
+  - caseWithoutExpression
+  - { name: cast, any_case: true }
+  - { name: catboostEvaluate, until: '26.12.4.14' }
+  - categoricalInformationValue
+  - cbrt
+  - { name: ceil, any_case: true }
+  - { name: ceiling, any_case: true }
+  - changeDay
+  - changeHour
+  - changeMinute
+  - changeMonth
+  - changeSecond
+  - changeYear
+  - { name: char, any_case: true }
+  - { name: character_length, any_case: true }
+  - { name: char_length, any_case: true }
+  - cityHash64
+  - clamp
+  - cluster
+  - clusterAllReplicas
+  - { name: coalesce, any_case: true }
+  - { name: colorOKLABToSRGB, since: '26.3.83.10' }
+  - { name: colorOKLCHToSRGB, since: '25.8.33.6' }
+  - { name: colorSRGBToOKLAB, since: '26.3.83.10' }
+  - { name: colorSRGBToOKLCH, since: '25.8.33.6' }
+  - compareSubstrings
+  - { name: concat, any_case: true }
+  - concatAssumeInjective
+  - concatWithSeparator
+  - concatWithSeparatorAssumeInjective
+  - { name: concatWithSeparatorIgnoreNulls, since: '26.12.4.14' }
+  - { name: concat_ws, any_case: true }
+  - { name: connectionid, any_case: true }
+  - { name: connection_id, any_case: true }
+  - contingency
+  - { name: conv, since: '26.3.83.10' }
+  - convertCharset
+  - { name: corr, any_case: true }
+  - corrMatrix
+  - corrStable
+  - { name: cos, any_case: true }
+  - cosh
+  - cosineDistance
+  - { name: cosineDistanceTransposed, since: '26.3.83.10' }
+  - { name: cosineDistanceTransposedQuantized, since: '26.8.72.6' }
+  - cosn
+  - { name: count, any_case: true }
+  - countDigits
+  - countEqual
+  - countMatches
+  - countMatchesCaseInsensitive
+  - { name: countsubstrings, any_case: true }
+  - countSubstringsCaseInsensitive
+  - countSubstringsCaseInsensitiveUTF8
+  - covarPop
+  - covarPopMatrix
+  - covarPopStable
+  - covarSamp
+  - covarSampMatrix
+  - covarSampStable
+  - { name: covar_pop, any_case: true }
+  - { name: covar_samp, any_case: true }
+  - cramersV
+  - cramersVBiasCorrected
+  - { name: crc32, any_case: true }
+  - { name: crc32ieee, any_case: true }
+  - { name: crc64, any_case: true }
+  - { name: cube, any_case: true }
+  - { name: cume_dist, since: '26.3.83.10' }
+  - { name: curdate, any_case: true }
+  - currentDatabase
+  - { name: currentHandler, since: '26.8.72.6' }
+  - currentProfiles
+  - currentQueryID
+  - { name: currentRequestURL, since: '26.8.72.6' }
+  - currentRoles
+  - { name: currentschemas, any_case: true }
+  - currentUser
+  - { name: current_database, any_case: true }
+  - { name: current_date, any_case: true }
+  - { name: current_query_id, any_case: true }
+  - { name: current_schema, since: '26.12.4.14', any_case: true }
+  - { name: current_schemas, any_case: true }
+  - { name: current_setting, since: '26.12.4.14' }
+  - { name: current_timestamp, any_case: true }
+  - { name: current_timezone, since: '26.12.4.14', any_case: true }
+  - { name: current_user, any_case: true }
+  - cutFragment
+  - cutIPv6
+  - cutQueryString
+  - cutQueryStringAndFragment
+  - cutToFirstSignificantSubdomain
+  - cutToFirstSignificantSubdomainCustom
+  - cutToFirstSignificantSubdomainCustomRFC
+  - cutToFirstSignificantSubdomainCustomWithWWW
+  - cutToFirstSignificantSubdomainCustomWithWWWRFC
+  - cutToFirstSignificantSubdomainRFC
+  - cutToFirstSignificantSubdomainWithWWW
+  - cutToFirstSignificantSubdomainWithWWWRFC
+  - cutURLParameter
+  - cutWWW
+  - damerauLevenshteinDistance
+  - { name: database, any_case: true }
+  - { name: date, any_case: true }
+  - { name: datediff, any_case: true }
+  - { name: datename, any_case: true }
+  - { name: dateTime64ToSnowflake, until: '26.8.72.6' }
+  - dateTime64ToSnowflakeID
+  - { name: dateTimeToSnowflake, until: '26.8.72.6' }
+  - dateTimeToSnowflakeID
+  - { name: dateTimeToUUIDv7, since: '25.8.33.6' }
+  - dateTrunc
+  - { name: date_add, any_case: true }
+  - { name: date_bin, any_case: true }
+  - DATE_DIFF
+  - date_diff
+  - { name: date_format, any_case: true }
+  - { name: date_sub, any_case: true }
+  - { name: date_trunc, any_case: true }
+  - { name: day, any_case: true }
+  - { name: dayofmonth, any_case: true }
+  - { name: dayofweek, any_case: true }
+  - { name: dayofyear, any_case: true }
+  - { name: day_of_month, since: '26.12.4.14', any_case: true }
+  - { name: day_of_week, since: '26.12.4.14', any_case: true }
+  - { name: day_of_year, since: '26.12.4.14', any_case: true }
+  - decodeHTMLComponent
+  - { name: decodeQuotedPrintable, since: '26.12.4.14' }
+  - decodeURLComponent
+  - decodeURLFormComponent
+  - decodeXMLComponent
+  - decrypt
+  - defaultProfiles
+  - defaultRoles
+  - defaultValueOfArgumentType
+  - defaultValueOfTypeName
+  - { name: degrees, any_case: true }
+  - deltaLake
+  - { name: deltaLakeAzure, since: '25.8.33.6' }
+  - { name: deltaLakeAzureCluster, since: '26.3.83.10' }
+  - deltaLakeCluster
+  - { name: deltaLakeLocal, since: '25.8.33.6' }
+  - { name: deltaLakeS3, since: '25.8.33.6' }
+  - { name: deltaLakeS3Cluster, since: '26.3.83.10' }
+  - deltaSum
+  - deltaSumTimestamp
+  - demangle
+  - denseRank
+  - { name: dense_rank, any_case: true }
+  - { name: dequantizeInt8ToBFloat16, since: '26.8.72.6' }
+  - { name: detectCharset, until: '26.12.4.14' }
+  - detectLanguage
+  - detectLanguageMixed
+  - { name: detectLanguageUnknown, until: '26.12.4.14' }
+  - { name: detectProgrammingLanguage, until: '26.3.83.10' }
+  - { name: detectTonality, until: '26.12.4.14' }
+  - dictGet
+  - dictGetAll
+  - dictGetChildren
+  - dictGetDate
+  - dictGetDateOrDefault
+  - dictGetDateTime
+  - dictGetDateTimeOrDefault
+  - dictGetDescendants
+  - dictGetFloat32
+  - dictGetFloat32OrDefault
+  - dictGetFloat64
+  - dictGetFloat64OrDefault
+  - dictGetHierarchy
+  - dictGetInt16
+  - dictGetInt16OrDefault
+  - dictGetInt32
+  - dictGetInt32OrDefault
+  - dictGetInt64
+  - dictGetInt64OrDefault
+  - dictGetInt8
+  - dictGetInt8OrDefault
+  - dictGetIPv4
+  - dictGetIPv4OrDefault
+  - dictGetIPv6
+  - dictGetIPv6OrDefault
+  - { name: dictGetKeys, since: '26.3.83.10' }
+  - dictGetOrDefault
+  - dictGetOrNull
+  - { name: dictGetRoot, since: '26.8.72.6' }
+  - dictGetString
+  - dictGetStringOrDefault
+  - dictGetUInt16
+  - dictGetUInt16OrDefault
+  - dictGetUInt32
+  - dictGetUInt32OrDefault
+  - dictGetUInt64
+  - dictGetUInt64OrDefault
+  - dictGetUInt8
+  - dictGetUInt8OrDefault
+  - dictGetUUID
+  - dictGetUUIDOrDefault
+  - dictHas
+  - dictionary
+  - dictIsIn
+  - { name: digits, since: '26.8.72.6' }
+  - displayName
+  - { name: distancecosine, since: '26.3.83.10', any_case: true }
+  - { name: distancecosinetransposed, since: '26.3.83.10', any_case: true }
+  - { name: distancel1, any_case: true }
+  - { name: distancel2, any_case: true }
+  - { name: distancel2squared, any_case: true }
+  - { name: distancel2transposed, since: '26.3.83.10', any_case: true }
+  - { name: distancelinf, any_case: true }
+  - { name: distancelp, any_case: true }
+  - distinctDynamicTypes
+  - distinctJSONPaths
+  - distinctJSONPathsAndTypes
+  - divide
+  - divideDecimal
+  - { name: divideExact, since: '26.12.4.14' }
+  - { name: divideOrNull, since: '25.8.33.6' }
+  - domain
+  - domainRFC
+  - domainWithoutWWW
+  - domainWithoutWWWRFC
+  - dotProduct
+  - { name: dotProductTransposed, since: '26.8.72.6' }
+  - { name: dotProductTransposedQuantized, since: '26.8.72.6' }
+  - dumpColumnStructure
+  - dynamicElement
+  - dynamicType
+  - e
+  - editDistance
+  - { name: editDistanceRatio, since: '26.12.4.14' }
+  - { name: editDistanceRatioUTF8, since: '26.12.4.14' }
+  - editDistanceUTF8
+  - { name: elasticsearch, since: '26.12.4.14' }
+  - empty
+  - emptyArrayDate
+  - emptyArrayDateTime
+  - emptyArrayFloat32
+  - emptyArrayFloat64
+  - emptyArrayInt16
+  - emptyArrayInt32
+  - emptyArrayInt64
+  - emptyArrayInt8
+  - emptyArrayString
+  - emptyArrayToSingle
+  - emptyArrayUInt16
+  - emptyArrayUInt32
+  - emptyArrayUInt64
+  - emptyArrayUInt8
+  - enabledProfiles
+  - enabledRoles
+  - { name: encodeQuotedPrintable, since: '26.12.4.14' }
+  - encodeURLComponent
+  - encodeURLFormComponent
+  - encodeXMLComponent
+  - encrypt
+  - endsWith
+  - { name: endsWithCaseInsensitive, since: '26.3.83.10' }
+  - { name: endsWithCaseInsensitiveUTF8, since: '26.3.83.10' }
+  - endsWithUTF8
+  - { name: ends_with, since: '26.12.4.14', any_case: true }
+  - entropy
+  - equals
+  - erf
+  - erfc
+  - errorCodeToName
+  - estimateCompressionRatio
+  - { name: eval, since: '26.8.72.6' }
+  - evalMLMethod
+  - executable
+  - { name: exp, any_case: true }
+  - exp10
+  - exp2
+  - exponentialMovingAverage
+  - exponentialTimeDecayedAvg
+  - exponentialTimeDecayedCount
+  - exponentialTimeDecayedMax
+  - exponentialTimeDecayedSum
+  - { name: exteriorRing, since: '26.12.4.14' }
+  - { name: extract, any_case: true }
+  - extractAll
+  - extractAllGroups
+  - extractAllGroupsHorizontal
+  - extractAllGroupsVertical
+  - extractGroups
+  - { name: extractHTMLAll, since: '26.12.4.14' }
+  - { name: extractHTMLOne, since: '26.12.4.14' }
+  - extractKeyValuePairs
+  - extractKeyValuePairsWithEscaping
+  - extractTextFromHTML
+  - extractURLParameter
+  - extractURLParameterNames
+  - extractURLParameters
+  - { name: factorial, any_case: true }
+  - farmFingerprint64
+  - farmHash64
+  - file
+  - fileCluster
+  - { name: filesystem, since: '26.8.72.6' }
+  - filesystemAvailable
+  - filesystemCapacity
+  - filesystemUnreserved
+  - finalizeAggregation
+  - { name: financialInternalRateOfReturn, since: '25.8.33.6' }
+  - { name: financialInternalRateOfReturnExtended, since: '25.8.33.6' }
+  - { name: financialNetPresentValue, since: '25.8.33.6' }
+  - { name: financialNetPresentValueExtended, since: '25.8.33.6' }
+  - firstLine
+  - { name: firstnondefault, since: '25.8.33.6', any_case: true }
+  - firstSignificantSubdomain
+  - firstSignificantSubdomainCustom
+  - firstSignificantSubdomainCustomRFC
+  - firstSignificantSubdomainRFC
+  - firstValueRespectNulls
+  - { name: first_value, any_case: true }
+  - { name: first_value_respect_nulls, any_case: true }
+  - flameGraph
+  - { name: flatten, any_case: true }
+  - flattenTuple
+  - { name: flipCoordinates, since: '26.3.83.10' }
+  - { name: floor, any_case: true }
+  - format
+  - formatDateTime
+  - formatDateTimeInJodaSyntax
+  - formatQuery
+  - { name: formatQueryFromJSON, since: '26.8.72.6' }
+  - formatQueryOrNull
+  - formatQuerySingleLine
+  - formatQuerySingleLineOrNull
+  - formatReadableDecimalSize
+  - formatReadableQuantity
+  - formatReadableSize
+  - formatReadableTimeDelta
+  - formatRow
+  - formatRowNoNewline
+  - { name: format_bytes, any_case: true }
+  - { name: format_datetime, since: '26.12.4.14', any_case: true }
+  - { name: format_type, since: '26.12.4.14' }
+  - { name: fqdn, any_case: true }
+  - fragment
+  - fromDaysSinceYearZero
+  - fromDaysSinceYearZero32
+  - fromModifiedJulianDay
+  - fromModifiedJulianDayOrNull
+  - fromUnixTimestamp
+  - fromUnixTimestamp64Micro
+  - fromUnixTimestamp64Milli
+  - fromUnixTimestamp64Nano
+  - fromUnixTimestamp64Second
+  - fromUnixTimestampInJodaSyntax
+  - fromUTCTimestamp
+  - { name: from_base32, since: '26.12.4.14', any_case: true }
+  - { name: from_base64, any_case: true }
+  - { name: from_base64url, since: '26.12.4.14', any_case: true }
+  - { name: from_days, any_case: true }
+  - { name: from_hex, since: '26.12.4.14', any_case: true }
+  - { name: from_unixtime, any_case: true }
+  - { name: from_utc_timestamp, any_case: true }
+  - fullHostName
+  - { name: fullMatch, since: '26.12.4.14' }
+  - fuzzBits
+  - fuzzJSON
+  - fuzzQuery
+  - gccMurmurHash
+  - gcd
+  - gcs
+  - generateRandom
+  - generateRandomStructure
+  - generateSerialID
+  - generateSeries
+  - generateSnowflakeID
+  - generateULID
+  - generateUUIDv4
+  - generateUUIDv7
+  - generate_series
+  - geoDistance
+  - geohashDecode
+  - geohashEncode
+  - geohashesInBox
+  - { name: geometryIntersectCartesian, since: '26.8.72.6' }
+  - { name: geometryIntersectSpherical, since: '26.8.72.6' }
+  - geoToH3
+  - { name: geoToMGRS, since: '26.8.72.6' }
+  - geoToS2
+  - { name: geoToUTM, since: '26.8.72.6' }
+  - getClientHTTPHeader
+  - getMacro
+  - getMaxTableNameLengthForDatabase
+  - { name: getMergeTreeSetting, since: '25.8.33.6' }
+  - getOSKernelVersion
+  - { name: getQueryProfileEvent, since: '26.12.4.14' }
+  - getServerPort
+  - { name: getServerSetting, since: '25.8.33.6' }
+  - getSetting
+  - getSettingOrDefault
+  - getSizeOfEnumType
+  - getSubcolumn
+  - getTypeSerializationStreams
+  - { name: gini, since: '26.8.72.6' }
+  - globalIn
+  - globalInIgnoreSet
+  - globalNotIn
+  - globalNotInIgnoreSet
+  - globalNotNullIn
+  - globalNotNullInIgnoreSet
+  - globalNullIn
+  - globalNullInIgnoreSet
+  - globalVariable
+  - greatCircleAngle
+  - greatCircleDistance
+  - greater
+  - greaterOrEquals
+  - { name: greatest, any_case: true }
+  - groupArray
+  - groupArrayInsertAt
+  - groupArrayIntersect
+  - groupArrayLast
+  - groupArrayMovingAvg
+  - groupArrayMovingSum
+  - groupArraySample
+  - groupArraySorted
+  - groupBitAnd
+  - groupBitmap
+  - groupBitmapAnd
+  - groupBitmapOr
+  - groupBitmapXor
+  - groupBitOr
+  - groupBitXor
+  - groupConcat
+  - { name: groupConvexHull, since: '26.12.4.14' }
+  - { name: groupFormat, since: '26.8.72.6' }
+  - { name: grouping, any_case: true }
+  - { name: groupNumericIndexedVector, since: '25.8.33.6' }
+  - { name: groupPolygonIntersection, since: '26.12.4.14' }
+  - { name: groupPolygonUnion, since: '26.12.4.14' }
+  - groupUniqArray
+  - { name: group_concat, any_case: true }
+  - h3CellAreaM2
+  - h3CellAreaRads2
+  - h3Distance
+  - h3EdgeAngle
+  - h3EdgeLengthKm
+  - h3EdgeLengthM
+  - h3ExactEdgeLengthKm
+  - h3ExactEdgeLengthM
+  - h3ExactEdgeLengthRads
+  - h3GetBaseCell
+  - h3GetDestinationIndexFromUnidirectionalEdge
+  - h3GetFaces
+  - h3GetIndexesFromUnidirectionalEdge
+  - h3GetOriginIndexFromUnidirectionalEdge
+  - h3GetPentagonIndexes
+  - h3GetRes0Indexes
+  - h3GetResolution
+  - h3GetUnidirectionalEdge
+  - h3GetUnidirectionalEdgeBoundary
+  - h3GetUnidirectionalEdgesFromHexagon
+  - h3HexAreaKm2
+  - h3HexAreaM2
+  - h3HexRing
+  - h3IndexesAreNeighbors
+  - h3IsPentagon
+  - h3IsResClassIII
+  - h3IsValid
+  - h3kRing
+  - h3Line
+  - h3NumHexagons
+  - h3PointDistKm
+  - h3PointDistM
+  - h3PointDistRads
+  - { name: h3PolygonToCells, since: '26.3.83.10' }
+  - { name: h3PolygonToCellsWithContainment, since: '26.8.72.6' }
+  - h3ToCenterChild
+  - h3ToChildren
+  - h3ToGeo
+  - h3ToGeoBoundary
+  - h3ToParent
+  - h3ToString
+  - h3UnidirectionalEdgeIsValid
+  - halfMD5
+  - has
+  - hasAll
+  - { name: hasAllToken, since: '26.3.83.10' }
+  - { name: hasAllTokens, since: '26.3.83.10' }
+  - hasAny
+  - { name: hasAnyToken, since: '26.3.83.10' }
+  - { name: hasAnyTokens, since: '26.3.83.10' }
+  - hasColumnInTable
+  - { name: hasPhrase, since: '26.8.72.6' }
+  - { name: hassubsequence, any_case: true }
+  - { name: hassubsequencecaseinsensitive, any_case: true }
+  - { name: hassubsequencecaseinsensitiveutf8, any_case: true }
+  - { name: hassubsequenceutf8, any_case: true }
+  - hasSubstr
+  - hasThreadFuzzer
+  - hasToken
+  - { name: hastokencaseinsensitive, any_case: true }
+  - { name: hastokencaseinsensitiveornull, any_case: true }
+  - hasTokenOrNull
+  - hdfs
+  - hdfsCluster
+  - { name: hex, any_case: true }
+  - { name: hierarchicalKMeans, since: '26.12.4.14' }
+  - { name: highlight, since: '26.8.72.6' }
+  - { name: highlightQuery, since: '26.8.72.6' }
+  - hilbertDecode
+  - hilbertEncode
+  - histogram
+  - hive
+  - hiveHash
+  - { name: hmac, since: '26.3.83.10', any_case: true }
+  - hop
+  - hopEnd
+  - hopStart
+  - hostName
+  - hostname
+  - { name: hour, any_case: true }
+  - hudi
+  - hudiCluster
+  - { name: hypot, any_case: true }
+  - iceberg
+  - icebergAzure
+  - icebergAzureCluster
+  - { name: icebergBucket, since: '25.8.33.6' }
+  - { name: icebergCluster, since: '26.3.83.10' }
+  - { name: icebergDay, since: '26.12.4.14' }
+  - { name: icebergHash, since: '25.8.33.6' }
+  - icebergHDFS
+  - icebergHDFSCluster
+  - { name: icebergHour, since: '26.12.4.14' }
+  - icebergLocal
+  - { name: icebergLocalCluster, since: '26.3.83.10' }
+  - { name: icebergMonth, since: '26.12.4.14' }
+  - icebergS3
+  - icebergS3Cluster
+  - icebergTruncate
+  - { name: icebergYear, since: '26.12.4.14' }
+  - identity
+  - idnaDecode
+  - idnaEncode
+  - { name: if, any_case: true }
+  - ifNotFinite
+  - { name: ifnull, any_case: true }
+  - ignore
+  - ilike
+  - in
+  - indexHint
+  - indexOf
+  - indexOfAssumeSorted
+  - { name: inet6_aton, any_case: true }
+  - { name: inet6_ntoa, any_case: true }
+  - { name: inet_aton, any_case: true }
+  - { name: inet_ntoa, any_case: true }
+  - inIgnoreSet
+  - { name: initcap, any_case: true }
+  - initcapUTF8
+  - initializeAggregation
+  - initialQueryID
+  - initialQueryStartTime
+  - { name: initial_query_id, any_case: true }
+  - { name: initial_query_start_time, any_case: true }
+  - input
+  - { name: instr, any_case: true }
+  - intDiv
+  - { name: intDivOrNull, since: '25.8.33.6' }
+  - intDivOrZero
+  - { name: interiorRingN, since: '26.12.4.14' }
+  - { name: intersectAggregations, since: '26.12.4.14' }
+  - intervalLengthSum
+  - intExp10
+  - intExp2
+  - intHash32
+  - intHash64
+  - { name: ipcryptDecrypt, since: '26.12.4.14' }
+  - { name: ipcryptEncrypt, since: '26.12.4.14' }
+  - { name: ipcryptPrefixDecrypt, since: '26.12.4.14' }
+  - { name: ipcryptPrefixEncrypt, since: '26.12.4.14' }
+  - IPv4CIDRToRange
+  - IPv4NumToString
+  - IPv4NumToStringClassC
+  - IPv4StringToNum
+  - IPv4StringToNumOrDefault
+  - IPv4StringToNumOrNull
+  - IPv4ToIPv6
+  - IPv6CIDRToRange
+  - IPv6NumToString
+  - IPv6StringToNum
+  - IPv6StringToNumOrDefault
+  - IPv6StringToNumOrNull
+  - { name: isASCII, since: '26.3.83.10' }
+  - isConstant
+  - isDecimalOverflow
+  - { name: isDistinctFrom, since: '26.3.83.10' }
+  - isDynamicElementInSharedData
+  - isFinite
+  - isInfinite
+  - isIPAddressInRange
+  - isIPv4String
+  - isIPv6String
+  - { name: ismergetreepartcoveredby, since: '25.8.33.6', any_case: true }
+  - isNaN
+  - isNotDistinctFrom
+  - isNotNull
+  - { name: isnull, any_case: true }
+  - isNullable
+  - { name: isPrime, since: '26.8.72.6' }
+  - { name: isProbablePrime, since: '26.8.72.6' }
+  - { name: isValidASCII, since: '26.3.83.10' }
+  - isValidJSON
+  - isValidUTF8
+  - isZeroOrNull
+  - { name: is_finite, since: '26.12.4.14', any_case: true }
+  - { name: is_infinite, since: '26.12.4.14', any_case: true }
+  - { name: is_nan, since: '26.12.4.14', any_case: true }
+  - jaroSimilarity
+  - jaroWinklerSimilarity
+  - javaHash
+  - javaHashUTF16LE
+  - jdbc
+  - joinGet
+  - joinGetOrNull
+  - JSONAllPaths
+  - JSONAllPathsWithTypes
+  - { name: JSONAllValues, since: '26.8.72.6' }
+  - JSONArrayLength
+  - JSONDynamicPaths
+  - JSONDynamicPathsWithTypes
+  - JSONExtract
+  - JSONExtractArrayRaw
+  - { name: JSONExtractArrayRawCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractBool
+  - { name: JSONExtractBoolCaseInsensitive, since: '25.8.33.6' }
+  - { name: JSONExtractCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractFloat
+  - { name: JSONExtractFloatCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractInt
+  - { name: JSONExtractIntCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractKeys
+  - JSONExtractKeysAndValues
+  - { name: JSONExtractKeysAndValuesCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractKeysAndValuesRaw
+  - { name: JSONExtractKeysAndValuesRawCaseInsensitive, since: '25.8.33.6' }
+  - { name: JSONExtractKeysCaseInsensitive, since: '25.8.33.6' }
+  - { name: JSONExtractLeafPathsAndValues, since: '26.12.4.14' }
+  - { name: JSONExtractLeafValues, since: '26.12.4.14' }
+  - JSONExtractRaw
+  - { name: JSONExtractRawCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractString
+  - { name: JSONExtractStringCaseInsensitive, since: '25.8.33.6' }
+  - JSONExtractUInt
+  - { name: JSONExtractUIntCaseInsensitive, since: '25.8.33.6' }
+  - JSONHas
+  - JSONKey
+  - JSONLength
+  - JSONMergePatch
+  - jsonMergePatch
+  - { name: JSONRemove, since: '26.12.4.14' }
+  - JSONSharedDataPaths
+  - JSONSharedDataPathsWithTypes
+  - JSONType
+  - { name: json_array_length, any_case: true }
+  - JSON_EXISTS
+  - JSON_QUERY
+  - { name: json_remove, since: '26.12.4.14', any_case: true }
+  - JSON_VALUE
+  - jumpConsistentHash
+  - kafkaMurmurHash
+  - keccak256
+  - { name: kolmogorovsmirnovtest, any_case: true }
+  - kostikConsistentHash
+  - { name: kqlBin, since: '26.12.4.14' }
+  - { name: kqlBinAt, since: '26.12.4.14' }
+  - { name: kqlDateTimeBinAt, since: '26.12.4.14' }
+  - { name: kqlDivide, since: '26.12.4.14' }
+  - { name: kqlMultiply, since: '26.12.4.14' }
+  - { name: kqlParameterCast, since: '26.12.4.14' }
+  - { name: kqlRangeCount, since: '26.12.4.14' }
+  - { name: kqlToTimespan, since: '26.12.4.14' }
+  - { name: kql_array_sort_asc, until: '26.8.72.6' }
+  - { name: kql_array_sort_desc, until: '26.8.72.6' }
+  - kurtPop
+  - kurtSamp
+  - L1Distance
+  - L1Norm
+  - L1Normalize
+  - L2Distance
+  - { name: L2DistanceTransposed, since: '26.3.83.10' }
+  - { name: L2DistanceTransposedQuantized, since: '26.8.72.6' }
+  - L2Norm
+  - L2Normalize
+  - L2SquaredDistance
+  - L2SquaredNorm
+  - { name: lag, since: '25.8.33.6', any_case: true }
+  - lagInFrame
+  - largestTriangleThreeBuckets
+  - lastValueRespectNulls
+  - { name: last_day, any_case: true }
+  - { name: last_day_of_month, since: '26.12.4.14', any_case: true }
+  - { name: last_value, any_case: true }
+  - { name: last_value_respect_nulls, any_case: true }
+  - { name: lcase, any_case: true }
+  - lcm
+  - { name: lead, since: '25.8.33.6', any_case: true }
+  - leadInFrame
+  - { name: least, any_case: true }
+  - { name: left, any_case: true }
+  - leftPad
+  - leftPadUTF8
+  - leftUTF8
+  - lemmatize
+  - { name: length, any_case: true }
+  - { name: lengthCartesian, since: '26.12.4.14' }
+  - { name: lengthSpherical, since: '26.12.4.14' }
+  - { name: lengthSpheroid, since: '26.12.4.14' }
+  - lengthUTF8
+  - less
+  - lessOrEquals
+  - levenshteinDistance
+  - levenshteinDistanceUTF8
+  - { name: levenshteinRatio, since: '26.12.4.14' }
+  - { name: levenshteinRatioUTF8, since: '26.12.4.14' }
+  - { name: levenshtein_distance, since: '26.12.4.14', any_case: true }
+  - lgamma
+  - like
+  - LinfDistance
+  - LinfNorm
+  - LinfNormalize
+  - { name: ln, any_case: true }
+  - { name: localtime, since: '26.8.72.6', any_case: true }
+  - { name: localtimestamp, since: '26.8.72.6', any_case: true }
+  - { name: locate, any_case: true }
+  - { name: log, any_case: true }
+  - { name: log10, any_case: true }
+  - log1p
+  - { name: log2, any_case: true }
+  - logTrace
+  - loop
+  - lowCardinalityIndices
+  - lowCardinalityKeys
+  - { name: lower, any_case: true }
+  - lowerUTF8
+  - { name: lpad, any_case: true }
+  - LpDistance
+  - LpNorm
+  - LpNormalize
+  - ltrim
+  - lttb
+  - MACNumToString
+  - MACStringToNum
+  - MACStringToOUI
+  - { name: makedate, any_case: true }
+  - { name: makedate32, any_case: true }
+  - { name: makedatetime, any_case: true }
+  - { name: makedatetime64, any_case: true }
+  - mannWhitneyUTest
+  - map
+  - mapAdd
+  - mapAll
+  - mapApply
+  - mapConcat
+  - mapContains
+  - { name: mapContainsKey, since: '25.8.33.6' }
+  - mapContainsKeyLike
+  - { name: mapContainsKeyValue, since: '26.12.4.14' }
+  - { name: mapContainsValue, since: '25.8.33.6' }
+  - { name: mapContainsValueLike, since: '25.8.33.6' }
+  - { name: mapEntries, since: '26.12.4.14' }
+  - mapExists
+  - mapExtractKeyLike
+  - { name: mapExtractValueLike, since: '25.8.33.6' }
+  - mapFilter
+  - mapFromArrays
+  - mapFromString
+  - mapKeys
+  - mapPartialReverseSort
+  - mapPartialSort
+  - mapPopulateSeries
+  - { name: mapRemove, since: '26.12.4.14' }
+  - mapReverseSort
+  - mapSort
+  - mapSubtract
+  - mapUpdate
+  - mapValues
+  - MAP_FROM_ARRAYS
+  - { name: map_keys, since: '26.12.4.14', any_case: true }
+  - { name: map_values, since: '26.12.4.14', any_case: true }
+  - match
+  - { name: matchCaseInsensitive, since: '26.8.72.6' }
+  - { name: matchPhrase, since: '26.8.72.6' }
+  - materialize
+  - { name: max, any_case: true }
+  - { name: max2, any_case: true }
+  - maxIntersections
+  - maxIntersectionsPosition
+  - maxMappedArrays
+  - { name: max_by, since: '26.8.72.6', any_case: true }
+  - MD4
+  - MD5
+  - meanZTest
+  - median
+  - medianBFloat16
+  - medianBFloat16Weighted
+  - medianDD
+  - medianDeterministic
+  - medianExact
+  - medianExactHigh
+  - medianExactLow
+  - medianExactWeighted
+  - medianExactWeightedInterpolated
+  - medianGK
+  - medianInterpolatedWeighted
+  - medianTDigest
+  - medianTDigestWeighted
+  - medianTiming
+  - medianTimingWeighted
+  - merge
+  - { name: mergedJSONPatch, since: '26.8.72.6' }
+  - { name: mergeTreeAnalyzeIndexes, since: '26.3.83.10' }
+  - { name: mergeTreeAnalyzeIndexesUUID, since: '26.3.83.10' }
+  - { name: mergeTreeCodecBlockCounts, since: '26.8.72.6' }
+  - mergeTreeIndex
+  - { name: mergetreepartinfo, since: '25.8.33.6', any_case: true }
+  - { name: mergeTreeProjection, since: '25.8.33.6' }
+  - { name: mergeTreeTextIndex, since: '26.3.83.10' }
+  - metroHash64
+  - { name: MGRSToGeo, since: '26.8.72.6' }
+  - { name: microsecond, since: '26.8.72.6', any_case: true }
+  - { name: mid, any_case: true }
+  - { name: midpoint, since: '26.3.83.10', any_case: true }
+  - { name: millisecond, any_case: true }
+  - { name: min, any_case: true }
+  - { name: min2, any_case: true }
+  - minMappedArrays
+  - minSampleSizeContinous
+  - minSampleSizeContinuous
+  - minSampleSizeConversion
+  - minus
+  - { name: minute, any_case: true }
+  - { name: minutes_of, until: '25.8.33.6' }
+  - { name: min_by, since: '26.8.72.6', any_case: true }
+  - mismatches
+  - { name: mod, any_case: true }
+  - { name: modornull, since: '25.8.33.6', any_case: true }
+  - modulo
+  - moduloLegacy
+  - { name: moduloOrNull, since: '25.8.33.6' }
+  - moduloOrZero
+  - mongodb
+  - { name: month, any_case: true }
+  - { name: monthname, any_case: true }
+  - mortonDecode
+  - mortonEncode
+  - { name: mssql, since: '26.12.4.14' }
+  - multiFuzzyMatchAllIndices
+  - multiFuzzyMatchAny
+  - multiFuzzyMatchAnyIndex
+  - multiIf
+  - multiMatchAllIndices
+  - multiMatchAny
+  - multiMatchAnyIndex
+  - multiply
+  - multiplyDecimal
+  - multiSearchAllPositions
+  - multiSearchAllPositionsCaseInsensitive
+  - multiSearchAllPositionsCaseInsensitiveUTF8
+  - multiSearchAllPositionsUTF8
+  - multiSearchAny
+  - multiSearchAnyCaseInsensitive
+  - multiSearchAnyCaseInsensitiveUTF8
+  - multiSearchAnyUTF8
+  - multiSearchFirstIndex
+  - multiSearchFirstIndexCaseInsensitive
+  - multiSearchFirstIndexCaseInsensitiveUTF8
+  - multiSearchFirstIndexUTF8
+  - multiSearchFirstPosition
+  - multiSearchFirstPositionCaseInsensitive
+  - multiSearchFirstPositionCaseInsensitiveUTF8
+  - multiSearchFirstPositionUTF8
+  - murmurHash2_32
+  - murmurHash2_64
+  - murmurHash3_128
+  - murmurHash3_32
+  - murmurHash3_64
+  - { name: MVTBoundingBox, since: '26.8.72.6' }
+  - { name: MVTBoundingBoxMercator, since: '26.8.72.6' }
+  - { name: MVTEncode, since: '26.8.72.6' }
+  - { name: MVTEncodeGeom, since: '26.8.72.6' }
+  - mysql
+  - { name: naiveBayesClassifier, since: '26.3.83.10' }
+  - { name: naiveBayesClassifierWithAllProbs, since: '26.8.72.6' }
+  - { name: naiveBayesClassifierWithProb, since: '26.8.72.6' }
+  - { name: naiveBayesNgrams, since: '26.8.72.6' }
+  - { name: nanosecond, since: '26.8.72.6', any_case: true }
+  - { name: naturalSortKey, since: '26.3.83.10' }
+  - { name: natural_sort_key, since: '26.3.83.10', any_case: true }
+  - negate
+  - neighbor
+  - nested
+  - netloc
+  - ngramDistance
+  - ngramDistanceCaseInsensitive
+  - ngramDistanceCaseInsensitiveUTF8
+  - ngramDistanceUTF8
+  - ngramMinHash
+  - ngramMinHashArg
+  - ngramMinHashArgCaseInsensitive
+  - ngramMinHashArgCaseInsensitiveUTF8
+  - ngramMinHashArgUTF8
+  - ngramMinHashCaseInsensitive
+  - ngramMinHashCaseInsensitiveUTF8
+  - ngramMinHashUTF8
+  - ngrams
+  - ngramSearch
+  - ngramSearchCaseInsensitive
+  - ngramSearchCaseInsensitiveUTF8
+  - ngramSearchUTF8
+  - ngramSimHash
+  - ngramSimHashCaseInsensitive
+  - ngramSimHashCaseInsensitiveUTF8
+  - ngramSimHashUTF8
+  - nonNegativeDerivative
+  - normalizedQueryHash
+  - normalizedQueryHashKeepNames
+  - { name: normalizedQueryHashUnordered, since: '26.8.72.6' }
+  - { name: normalizel1, any_case: true }
+  - { name: normalizel2, any_case: true }
+  - { name: normalizelinf, any_case: true }
+  - { name: normalizelp, any_case: true }
+  - normalizeQuery
+  - normalizeQueryKeepNames
+  - normalizeUTF8NFC
+  - normalizeUTF8NFD
+  - normalizeUTF8NFKC
+  - { name: normalizeUTF8NFKCCasefold, since: '26.3.83.10' }
+  - normalizeUTF8NFKD
+  - { name: norml1, any_case: true }
+  - { name: norml2, any_case: true }
+  - { name: norml2squared, any_case: true }
+  - { name: normlinf, any_case: true }
+  - { name: normlp, any_case: true }
+  - notEmpty
+  - notEquals
+  - { name: notHas, since: '26.8.72.6' }
+  - nothing
+  - nothingNull
+  - nothingUInt64
+  - notILike
+  - notIn
+  - notInIgnoreSet
+  - notLike
+  - { name: notMatch, since: '26.8.72.6' }
+  - { name: notMatchCaseInsensitive, since: '26.8.72.6' }
+  - notNullIn
+  - notNullInIgnoreSet
+  - { name: notSimilarTo, since: '26.12.4.14' }
+  - { name: now, any_case: true }
+  - { name: now64, any_case: true }
+  - nowInBlock
+  - { name: nowInBlock64, since: '25.8.33.6' }
+  - { name: nth_value, any_case: true }
+  - { name: ntile, any_case: true }
+  - 'null'
+  - { name: nullif, any_case: true }
+  - nullIn
+  - nullInIgnoreSet
+  - numbers
+  - numbers_mt
+  - { name: numericIndexedVectorAllValueSum, since: '25.8.33.6' }
+  - { name: numericIndexedVectorBuild, since: '25.8.33.6' }
+  - { name: numericIndexedVectorCardinality, since: '25.8.33.6' }
+  - { name: numericIndexedVectorGetValue, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseAdd, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseDivide, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseEqual, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseGreater, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseGreaterEqual, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseLess, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseLessEqual, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseMultiply, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseNotEqual, since: '25.8.33.6' }
+  - { name: numericIndexedVectorPointwiseSubtract, since: '25.8.33.6' }
+  - { name: numericIndexedVectorShortDebugString, since: '25.8.33.6' }
+  - { name: numericIndexedVectorToMap, since: '25.8.33.6' }
+  - { name: obfuscate, since: '26.12.4.14' }
+  - { name: obfuscateQuery, since: '26.8.72.6' }
+  - { name: obfuscateQueryWithSeed, since: '26.8.72.6' }
+  - { name: octet_length, any_case: true }
+  - odbc
+  - or
+  - { name: oracle, since: '26.12.4.14' }
+  - oss
+  - { name: overlay, any_case: true }
+  - overlayUTF8
+  - { name: paimon, since: '26.3.83.10' }
+  - { name: paimonAzure, since: '26.3.83.10' }
+  - { name: paimonAzureCluster, since: '26.3.83.10' }
+  - { name: paimonCluster, since: '26.3.83.10' }
+  - { name: paimonHDFS, since: '26.3.83.10' }
+  - { name: paimonHDFSCluster, since: '26.3.83.10' }
+  - { name: paimonLocal, since: '26.3.83.10' }
+  - { name: paimonS3, since: '26.3.83.10' }
+  - { name: paimonS3Cluster, since: '26.3.83.10' }
+  - parseDateTime
+  - parseDateTime32BestEffort
+  - parseDateTime32BestEffortOrNull
+  - parseDateTime32BestEffortOrZero
+  - parseDateTime64
+  - parseDateTime64BestEffort
+  - parseDateTime64BestEffortOrNull
+  - parseDateTime64BestEffortOrZero
+  - parseDateTime64BestEffortUS
+  - parseDateTime64BestEffortUSOrNull
+  - parseDateTime64BestEffortUSOrZero
+  - parseDateTime64InJodaSyntax
+  - parseDateTime64InJodaSyntaxOrNull
+  - parseDateTime64InJodaSyntaxOrZero
+  - parseDateTime64OrNull
+  - parseDateTime64OrZero
+  - parseDateTimeBestEffort
+  - parseDateTimeBestEffortOrNull
+  - parseDateTimeBestEffortOrZero
+  - parseDateTimeBestEffortUS
+  - parseDateTimeBestEffortUSOrNull
+  - parseDateTimeBestEffortUSOrZero
+  - parseDateTimeInJodaSyntax
+  - parseDateTimeInJodaSyntaxOrNull
+  - parseDateTimeInJodaSyntaxOrZero
+  - parseDateTimeOrNull
+  - parseDateTimeOrZero
+  - { name: parseISO8601Duration, since: '26.12.4.14' }
+  - { name: parseQueryToJSON, since: '26.8.72.6' }
+  - parseReadableSize
+  - parseReadableSizeOrNull
+  - parseReadableSizeOrZero
+  - parseTimeDelta
+  - partitionID
+  - partitionId
+  - path
+  - pathFull
+  - percentRank
+  - { name: percent_rank, any_case: true }
+  - { name: perimeterCartesian, since: '26.3.83.10' }
+  - { name: perimeterSpherical, since: '26.3.83.10' }
+  - { name: pggetuserbyid, since: '26.8.72.6', any_case: true }
+  - { name: pgtableisvisible, since: '26.8.72.6', any_case: true }
+  - { name: pg_get_userbyid, since: '26.8.72.6', any_case: true }
+  - { name: pg_table_is_visible, since: '26.8.72.6', any_case: true }
+  - { name: pi, any_case: true }
+  - { name: planToString, since: '26.12.4.14' }
+  - plus
+  - { name: pmod, any_case: true }
+  - { name: pmodornull, since: '25.8.33.6', any_case: true }
+  - pointInEllipses
+  - pointInPolygon
+  - { name: pointN, since: '26.12.4.14' }
+  - polygonAreaCartesian
+  - polygonAreaSpherical
+  - polygonConvexHullCartesian
+  - { name: polygonMinimumRotatedRectangleCartesian, since: '26.12.4.14' }
+  - polygonPerimeterCartesian
+  - polygonPerimeterSpherical
+  - polygonsDistanceCartesian
+  - polygonsDistanceSpherical
+  - polygonsEqualsCartesian
+  - { name: polygonsIntersectCartesian, since: '25.8.33.6' }
+  - polygonsIntersectionCartesian
+  - polygonsIntersectionSpherical
+  - { name: polygonsIntersectSpherical, since: '25.8.33.6' }
+  - polygonsSymDifferenceCartesian
+  - polygonsSymDifferenceSpherical
+  - polygonsUnionCartesian
+  - polygonsUnionSpherical
+  - polygonsWithinCartesian
+  - polygonsWithinSpherical
+  - port
+  - portRFC
+  - { name: position, any_case: true }
+  - positionCaseInsensitive
+  - positionCaseInsensitiveUTF8
+  - positionUTF8
+  - { name: positivemodulo, any_case: true }
+  - { name: positivemoduloornull, since: '25.8.33.6', any_case: true }
+  - { name: positive_modulo, any_case: true }
+  - { name: positive_modulo_or_null, since: '25.8.33.6', any_case: true }
+  - postgresql
+  - { name: pow, any_case: true }
+  - { name: power, any_case: true }
+  - { name: predictXGBoost, since: '26.12.4.14' }
+  - { name: prettyPrintJSON, since: '26.8.72.6' }
+  - { name: primes, since: '26.3.83.10' }
+  - printf
+  - { name: prometheusQuery, since: '25.8.33.6' }
+  - { name: prometheusQueryRange, since: '25.8.33.6' }
+  - proportionsZTest
+  - protocol
+  - punycodeDecode
+  - punycodeEncode
+  - quantile
+  - quantileBFloat16
+  - quantileBFloat16Weighted
+  - quantileDD
+  - quantileDeterministic
+  - quantileExact
+  - quantileExactExclusive
+  - quantileExactHigh
+  - quantileExactInclusive
+  - quantileExactLow
+  - quantileExactWeighted
+  - quantileExactWeightedInterpolated
+  - quantileGK
+  - quantileInterpolatedWeighted
+  - { name: quantilePrometheusHistogram, since: '26.3.83.10' }
+  - quantiles
+  - quantilesBFloat16
+  - quantilesBFloat16Weighted
+  - quantilesDD
+  - quantilesDeterministic
+  - quantilesExact
+  - quantilesExactExclusive
+  - quantilesExactHigh
+  - quantilesExactInclusive
+  - quantilesExactLow
+  - quantilesExactWeighted
+  - quantilesExactWeightedInterpolated
+  - quantilesGK
+  - quantilesInterpolatedWeighted
+  - { name: quantilesPrometheusHistogram, since: '26.3.83.10' }
+  - quantilesTDigest
+  - quantilesTDigestWeighted
+  - quantilesTiming
+  - quantilesTimingWeighted
+  - quantileTDigest
+  - quantileTDigestWeighted
+  - quantileTiming
+  - quantileTimingWeighted
+  - { name: quantizeBFloat16ToInt8, since: '26.8.72.6' }
+  - { name: quarter, any_case: true }
+  - queryID
+  - queryString
+  - queryStringAndFragment
+  - { name: query_id, any_case: true }
+  - { name: radians, any_case: true }
+  - { name: rand, any_case: true }
+  - rand32
+  - rand64
+  - randBernoulli
+  - randBinomial
+  - randCanonical
+  - randChiSquared
+  - randConstant
+  - randExponential
+  - randFisherF
+  - randLogNormal
+  - randNegativeBinomial
+  - randNormal
+  - randomFixedString
+  - { name: randomHadamardTransform, since: '26.8.72.6' }
+  - randomPrintableASCII
+  - randomString
+  - randomStringUTF8
+  - randPoisson
+  - randStudentT
+  - randUniform
+  - range
+  - { name: rank, any_case: true }
+  - rankCorr
+  - { name: readWKB, since: '26.3.83.10' }
+  - { name: readWkb, since: '26.3.83.10' }
+  - { name: readWKBLineString, since: '25.8.33.6' }
+  - { name: readWKBMultiLineString, since: '25.8.33.6' }
+  - { name: readWKBMultiPoint, since: '26.8.72.6' }
+  - { name: readWKBMultiPolygon, since: '25.8.33.6' }
+  - { name: readWKBPoint, since: '25.8.33.6' }
+  - { name: readWKBPolygon, since: '25.8.33.6' }
+  - { name: readWKT, since: '26.3.83.10' }
+  - { name: readWkt, since: '26.3.83.10' }
+  - readWKTLineString
+  - readWKTMultiLineString
+  - { name: readWKTMultiPoint, since: '26.8.72.6' }
+  - readWKTMultiPolygon
+  - readWKTPoint
+  - readWKTPolygon
+  - readWKTRing
+  - redis
+  - regexpExtract
+  - { name: regexpinstr, since: '26.8.72.6', any_case: true }
+  - { name: regexpPosition, since: '26.8.72.6' }
+  - regexpQuoteMeta
+  - { name: regexp_extract, any_case: true }
+  - { name: regexp_full_match, since: '26.12.4.14', any_case: true }
+  - { name: regexp_instr, since: '26.8.72.6', any_case: true }
+  - { name: regexp_like, since: '26.12.4.14', any_case: true }
+  - { name: regexp_matches, any_case: true }
+  - { name: regexp_replace, any_case: true }
+  - { name: regexp_substr, since: '26.8.72.6', any_case: true }
+  - regionHierarchy
+  - regionIn
+  - regionToArea
+  - regionToCity
+  - regionToContinent
+  - regionToCountry
+  - regionToDistrict
+  - regionToName
+  - regionToPopulation
+  - regionToTopContinent
+  - { name: regravgx, since: '26.12.4.14', any_case: true }
+  - { name: regravgy, since: '26.12.4.14', any_case: true }
+  - { name: regrcount, since: '26.12.4.14', any_case: true }
+  - { name: regrintercept, since: '26.12.4.14', any_case: true }
+  - { name: regrr2, since: '26.12.4.14', any_case: true }
+  - { name: regrslope, since: '26.12.4.14', any_case: true }
+  - { name: regrsxx, since: '26.12.4.14', any_case: true }
+  - { name: regrsxy, since: '26.12.4.14', any_case: true }
+  - { name: regrsyy, since: '26.12.4.14', any_case: true }
+  - { name: regr_avgx, since: '26.12.4.14', any_case: true }
+  - { name: regr_avgy, since: '26.12.4.14', any_case: true }
+  - { name: regr_count, since: '26.12.4.14', any_case: true }
+  - { name: regr_intercept, since: '26.12.4.14', any_case: true }
+  - { name: regr_r2, since: '26.12.4.14', any_case: true }
+  - { name: regr_slope, since: '26.12.4.14', any_case: true }
+  - { name: regr_sxx, since: '26.12.4.14', any_case: true }
+  - { name: regr_sxy, since: '26.12.4.14', any_case: true }
+  - { name: regr_syy, since: '26.12.4.14', any_case: true }
+  - reinterpret
+  - { name: reinterpretAsBFloat16, since: '26.12.4.14' }
+  - reinterpretAsDate
+  - reinterpretAsDateTime
+  - reinterpretAsFixedString
+  - reinterpretAsFloat32
+  - reinterpretAsFloat64
+  - reinterpretAsInt128
+  - reinterpretAsInt16
+  - reinterpretAsInt256
+  - reinterpretAsInt32
+  - { name: reinterpretAsInt512, since: '26.12.4.14' }
+  - reinterpretAsInt64
+  - reinterpretAsInt8
+  - reinterpretAsString
+  - reinterpretAsUInt128
+  - reinterpretAsUInt16
+  - reinterpretAsUInt256
+  - reinterpretAsUInt32
+  - { name: reinterpretAsUInt512, since: '26.12.4.14' }
+  - reinterpretAsUInt64
+  - reinterpretAsUInt8
+  - reinterpretAsUUID
+  - remote
+  - remoteSecure
+  - { name: removeAccentsUTF8, since: '26.3.83.10' }
+  - { name: removeDiacriticsUTF8, since: '26.3.83.10' }
+  - { name: removeGarbageParametersFromURL, since: '26.12.4.14' }
+  - { name: repeat, any_case: true }
+  - { name: replace, any_case: true }
+  - replaceAll
+  - replaceOne
+  - replaceRegexpAll
+  - replaceRegexpOne
+  - replicate
+  - retention
+  - { name: reverse, any_case: true }
+  - { name: reverseBySeparator, since: '26.3.83.10' }
+  - reverseUTF8
+  - { name: revision, any_case: true }
+  - { name: right, any_case: true }
+  - rightPad
+  - rightPadUTF8
+  - rightUTF8
+  - RIPEMD160
+  - { name: rollup, any_case: true }
+  - { name: round, any_case: true }
+  - roundAge
+  - roundBankers
+  - roundDown
+  - roundDuration
+  - roundToExp2
+  - rowNumberInAllBlocks
+  - rowNumberInBlock
+  - { name: rowTime, since: '26.12.4.14' }
+  - { name: row_number, any_case: true }
+  - { name: rpad, any_case: true }
+  - rtrim
+  - runningAccumulate
+  - runningConcurrency
+  - runningDifference
+  - runningDifferenceStartingWithFirstValue
+  - s2CapContains
+  - s2CapUnion
+  - s2CellsIntersect
+  - s2GetNeighbors
+  - s2RectAdd
+  - s2RectContains
+  - s2RectIntersection
+  - s2RectUnion
+  - s2ToGeo
+  - s3
+  - s3Cluster
+  - { name: scalarproduct, any_case: true }
+  - { name: scalarproducttransposed, since: '26.8.72.6', any_case: true }
+  - { name: schema, any_case: true }
+  - { name: searchAll, since: '25.8.33.6', until: '26.3.83.10' }
+  - { name: searchAny, since: '25.8.33.6', until: '26.3.83.10' }
+  - { name: second, any_case: true }
+  - sequenceCount
+  - sequenceMatch
+  - sequenceMatchEvents
+  - sequenceNextNode
+  - seriesDecomposeSTL
+  - seriesOutliersDetectTukey
+  - seriesPeriodDetectFFT
+  - serverTimeZone
+  - serverTimezone
+  - serverUUID
+  - { name: session_user, since: '26.8.72.6', any_case: true }
+  - SHA1
+  - SHA224
+  - SHA256
+  - SHA384
+  - SHA512
+  - SHA512_256
+  - shardCount
+  - shardNum
+  - showCertificate
+  - sigmoid
+  - { name: sign, any_case: true }
+  - { name: similarTo, since: '26.12.4.14' }
+  - simpleJSONExtractBool
+  - simpleJSONExtractFloat
+  - simpleJSONExtractInt
+  - simpleJSONExtractRaw
+  - simpleJSONExtractString
+  - simpleJSONExtractUInt
+  - simpleJSONHas
+  - simpleLinearRegression
+  - { name: sin, any_case: true }
+  - singleValueOrNull
+  - sinh
+  - sipHash128
+  - sipHash128Keyed
+  - sipHash128Reference
+  - sipHash128ReferenceKeyed
+  - sipHash64
+  - sipHash64Keyed
+  - skewPop
+  - skewSamp
+  - sleep
+  - sleepEachRow
+  - { name: slice, since: '26.12.4.14', any_case: true }
+  - snowflakeIDToDateTime
+  - snowflakeIDToDateTime64
+  - { name: snowflakeToDateTime, until: '26.8.72.6' }
+  - { name: snowflakeToDateTime64, until: '26.8.72.6' }
+  - { name: soundex, any_case: true }
+  - { name: space, any_case: true }
+  - sparkBar
+  - sparkbar
+  - { name: sparseGrams, since: '25.8.33.6' }
+  - { name: sparseGramsHashes, since: '25.8.33.6' }
+  - { name: sparseGramsHashesUTF8, since: '25.8.33.6' }
+  - { name: sparseGramsUTF8, since: '25.8.33.6' }
+  - splitByAlpha
+  - splitByChar
+  - splitByNonAlpha
+  - splitByRegexp
+  - splitByString
+  - splitByWhitespace
+  - sqid
+  - sqidDecode
+  - sqidEncode
+  - sqlite
+  - { name: SQLStandardValues, since: '26.8.72.6' }
+  - { name: sqr, since: '26.8.72.6', any_case: true }
+  - { name: sqrt, any_case: true }
+  - startsWith
+  - { name: startsWithCaseInsensitive, since: '26.3.83.10' }
+  - { name: startsWithCaseInsensitiveUTF8, since: '26.3.83.10' }
+  - startsWithUTF8
+  - { name: starts_with, since: '26.12.4.14', any_case: true }
+  - { name: std, any_case: true }
+  - { name: stddev, since: '26.8.72.6', any_case: true }
+  - stddevPop
+  - stddevPopStable
+  - stddevSamp
+  - stddevSampStable
+  - { name: stddev_pop, any_case: true }
+  - { name: stddev_samp, any_case: true }
+  - stem
+  - stochasticLinearRegression
+  - stochasticLogisticRegression
+  - { name: stringBytesEntropy, since: '25.8.33.6' }
+  - { name: stringBytesUniq, since: '25.8.33.6' }
+  - stringJaccardIndex
+  - stringJaccardIndexUTF8
+  - { name: stringSimilarityRatio, since: '26.12.4.14' }
+  - { name: stringSimilarityRatioUTF8, since: '26.12.4.14' }
+  - stringToH3
+  - { name: string_agg, since: '26.8.72.6', any_case: true }
+  - structureToCapnProtoSchema
+  - structureToProtobufSchema
+  - { name: str_to_date, any_case: true }
+  - { name: str_to_map, any_case: true }
+  - studentTTest
+  - { name: studentTTestOneSample, since: '26.3.83.10' }
+  - { name: ST_AsMVT, since: '26.8.72.6' }
+  - { name: ST_AsMVTGeom, since: '26.8.72.6' }
+  - { name: st_convexhull, since: '26.12.4.14', any_case: true }
+  - { name: ST_ExteriorRing, since: '26.12.4.14' }
+  - { name: ST_InteriorRingN, since: '26.12.4.14' }
+  - { name: st_intersection, since: '26.12.4.14', any_case: true }
+  - { name: ST_Length, since: '26.12.4.14' }
+  - { name: ST_LineFromWKB, since: '25.8.33.6' }
+  - { name: ST_MLineFromWKB, since: '25.8.33.6' }
+  - { name: ST_MPointFromWKB, since: '26.8.72.6' }
+  - { name: ST_MPolyFromWKB, since: '25.8.33.6' }
+  - { name: ST_PointFromWKB, since: '25.8.33.6' }
+  - { name: ST_PointN, since: '26.12.4.14' }
+  - { name: ST_PolyFromWKB, since: '25.8.33.6' }
+  - { name: st_union, since: '26.12.4.14', any_case: true }
+  - subBitmap
+  - { name: subdate, any_case: true }
+  - { name: substr, any_case: true }
+  - { name: substring, any_case: true }
+  - substringIndex
+  - substringIndexUTF8
+  - substringUTF8
+  - { name: substring_index, any_case: true }
+  - subtractDays
+  - subtractHours
+  - subtractInterval
+  - subtractMicroseconds
+  - subtractMilliseconds
+  - subtractMinutes
+  - subtractMonths
+  - subtractNanoseconds
+  - subtractQuarters
+  - subtractSeconds
+  - subtractTupleOfIntervals
+  - subtractWeeks
+  - subtractYears
+  - { name: sum, any_case: true }
+  - sumCount
+  - sumKahan
+  - sumMapFiltered
+  - sumMapFilteredWithOverflow
+  - sumMappedArrays
+  - sumMapWithOverflow
+  - sumWithOverflow
+  - SVG
+  - svg
+  - { name: synonyms, until: '26.12.4.14', any_case: true }
+  - { name: tan, any_case: true }
+  - { name: tanh, any_case: true }
+  - tcpPort
+  - tgamma
+  - theilsU
+  - throwIf
+  - tid
+  - { name: timeAttribute, since: '26.12.4.14' }
+  - { name: timediff, any_case: true }
+  - { name: timeSeriesAvgToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesBottomKMasks, since: '26.8.72.6' }
+  - { name: timeSeriesChangesToGrid, since: '26.3.83.10' }
+  - { name: timeSeriesCopyTag, since: '26.3.83.10' }
+  - { name: timeSeriesCopyTags, since: '26.3.83.10' }
+  - { name: timeSeriesCountToGrid, since: '26.12.4.14' }
+  - timeSeriesData
+  - { name: timeSeriesDeltaToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesDerivToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesDoubleExponentialSmoothingToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesExtractTag, since: '26.3.83.10' }
+  - { name: timeSeriesFirstToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesFromGrid, since: '25.8.33.6' }
+  - { name: timeSeriesGroupArray, since: '25.8.33.6' }
+  - { name: timeSeriesGroupToSamplingKey, since: '26.8.72.6' }
+  - { name: timeSeriesGroupToTags, since: '26.3.83.10' }
+  - { name: timeSeriesIdToGroup, since: '26.3.83.10' }
+  - { name: timeSeriesIdToTags, since: '25.8.33.6' }
+  - { name: timeSeriesIdToTagsGroup, since: '25.8.33.6' }
+  - { name: timeSeriesIncreaseToGrid, since: '26.8.72.6' }
+  - { name: timeSeriesInstantDeltaToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesInstantRateToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesIntegralToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesJoinTags, since: '26.3.83.10' }
+  - { name: timeSeriesLastToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesLastTwoSamples, since: '25.8.33.6' }
+  - { name: timeSeriesLimitKMasks, since: '26.8.72.6' }
+  - { name: timeSeriesLinearRegressionToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesMadToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesMaxToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesMetricFamilies, since: '26.12.4.14' }
+  - timeSeriesMetrics
+  - { name: timeSeriesMetricTypeToSuffixes, since: '26.12.4.14' }
+  - { name: timeSeriesMinToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesPredictLinearToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesPresentToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesPrometheusValueToString, since: '26.12.4.14' }
+  - { name: timeSeriesQuantileToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesRange, since: '25.8.33.6' }
+  - { name: timeSeriesRateToGrid, since: '25.8.33.6' }
+  - { name: timeSeriesRemoveAllTagsExcept, since: '26.3.83.10' }
+  - { name: timeSeriesRemoveTag, since: '26.3.83.10' }
+  - { name: timeSeriesRemoveTags, since: '26.3.83.10' }
+  - { name: timeSeriesReplaceTag, since: '26.3.83.10' }
+  - { name: timeSeriesResampleToGridWithStaleness, since: '25.8.33.6' }
+  - { name: timeSeriesResetsToGrid, since: '26.3.83.10' }
+  - { name: timeSeriesSamples, since: '26.8.72.6' }
+  - { name: timeSeriesSelector, since: '25.8.33.6' }
+  - { name: timeSeriesSliceSortedArray, since: '26.12.4.14' }
+  - { name: timeSeriesStddevToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesStdvarToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesStoreTags, since: '25.8.33.6' }
+  - { name: timeSeriesSumToGrid, since: '26.12.4.14' }
+  - timeSeriesTags
+  - { name: timeSeriesTagsGroupToTags, since: '25.8.33.6' }
+  - { name: timeSeriesTagsToGroup, since: '26.3.83.10' }
+  - { name: timeSeriesTagsToMap, since: '26.12.4.14' }
+  - { name: timeSeriesThrowDuplicateSeriesIf, since: '26.3.83.10' }
+  - { name: timeSeriesTimeRanges, since: '26.12.4.14' }
+  - { name: timeSeriesTimestampOfFirstToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesTimestampOfLastToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesTimestampOfMaxToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesTimestampOfMinToGrid, since: '26.12.4.14' }
+  - { name: timeSeriesTopKMasks, since: '26.8.72.6' }
+  - timeSlot
+  - timeSlots
+  - { name: timestamp, any_case: true }
+  - { name: timestampadd, any_case: true }
+  - { name: timestampdiff, any_case: true }
+  - TIMESTAMP_DIFF
+  - timestamp_diff
+  - { name: timezone, any_case: true }
+  - timeZoneOf
+  - timezoneOf
+  - timeZoneOffset
+  - timezoneOffset
+  - { name: time_bucket, any_case: true }
+  - toBFloat16
+  - toBFloat16OrNull
+  - toBFloat16OrZero
+  - toBool
+  - toColumnTypeName
+  - toDate
+  - toDate32
+  - toDate32OrDefault
+  - toDate32OrNull
+  - toDate32OrZero
+  - toDateOrDefault
+  - toDateOrNull
+  - toDateOrZero
+  - toDateTime
+  - toDateTime32
+  - toDateTime64
+  - toDateTime64OrDefault
+  - toDateTime64OrNull
+  - toDateTime64OrZero
+  - toDateTimeOrDefault
+  - toDateTimeOrNull
+  - toDateTimeOrZero
+  - { name: today, any_case: true }
+  - toDayOfMonth
+  - toDayOfWeek
+  - toDayOfYear
+  - { name: toDaysInMonth, since: '26.3.83.10' }
+  - toDaysSinceYearZero
+  - toDecimal128
+  - toDecimal128OrDefault
+  - toDecimal128OrNull
+  - toDecimal128OrZero
+  - toDecimal256
+  - toDecimal256OrDefault
+  - toDecimal256OrNull
+  - toDecimal256OrZero
+  - toDecimal32
+  - toDecimal32OrDefault
+  - toDecimal32OrNull
+  - toDecimal32OrZero
+  - { name: toDecimal512, since: '26.12.4.14' }
+  - { name: toDecimal512OrDefault, since: '26.12.4.14' }
+  - { name: toDecimal512OrNull, since: '26.12.4.14' }
+  - { name: toDecimal512OrZero, since: '26.12.4.14' }
+  - toDecimal64
+  - toDecimal64OrDefault
+  - toDecimal64OrNull
+  - toDecimal64OrZero
+  - { name: todecimalstring, any_case: true }
+  - toFixedString
+  - toFloat32
+  - toFloat32OrDefault
+  - toFloat32OrNull
+  - toFloat32OrZero
+  - toFloat64
+  - toFloat64OrDefault
+  - toFloat64OrNull
+  - toFloat64OrZero
+  - toHour
+  - toInt128
+  - toInt128OrDefault
+  - toInt128OrNull
+  - toInt128OrZero
+  - toInt16
+  - toInt16OrDefault
+  - toInt16OrNull
+  - toInt16OrZero
+  - toInt256
+  - toInt256OrDefault
+  - toInt256OrNull
+  - toInt256OrZero
+  - toInt32
+  - toInt32OrDefault
+  - toInt32OrNull
+  - toInt32OrZero
+  - { name: toInt512, since: '26.12.4.14' }
+  - { name: toInt512OrDefault, since: '26.12.4.14' }
+  - { name: toInt512OrNull, since: '26.12.4.14' }
+  - { name: toInt512OrZero, since: '26.12.4.14' }
+  - toInt64
+  - toInt64OrDefault
+  - toInt64OrNull
+  - toInt64OrZero
+  - toInt8
+  - toInt8OrDefault
+  - toInt8OrNull
+  - toInt8OrZero
+  - { name: toInterval, since: '25.8.33.6' }
+  - toIntervalDay
+  - toIntervalHour
+  - toIntervalMicrosecond
+  - toIntervalMillisecond
+  - toIntervalMinute
+  - toIntervalMonth
+  - toIntervalNanosecond
+  - toIntervalQuarter
+  - toIntervalSecond
+  - toIntervalWeek
+  - toIntervalYear
+  - toIPv4
+  - toIPv4OrDefault
+  - toIPv4OrNull
+  - toIPv4OrZero
+  - toIPv6
+  - toIPv6OrDefault
+  - toIPv6OrNull
+  - toIPv6OrZero
+  - toISOWeek
+  - toISOYear
+  - toJSONString
+  - { name: tokenizeQuery, since: '26.8.72.6' }
+  - tokens
+  - { name: tokensForLikePattern, since: '26.3.83.10' }
+  - toLastDayOfMonth
+  - toLastDayOfWeek
+  - toLowCardinality
+  - { name: toMicrosecond, since: '26.8.72.6' }
+  - toMillisecond
+  - toMinute
+  - toModifiedJulianDay
+  - toModifiedJulianDayOrNull
+  - toMonday
+  - toMonth
+  - toMonthNumSinceEpoch
+  - { name: toNanosecond, since: '26.8.72.6' }
+  - toNullable
+  - topK
+  - topKWeighted
+  - topLevelDomain
+  - topLevelDomainRFC
+  - toQuarter
+  - toRelativeDayNum
+  - toRelativeHourNum
+  - toRelativeMinuteNum
+  - toRelativeMonthNum
+  - toRelativeQuarterNum
+  - toRelativeSecondNum
+  - toRelativeWeekNum
+  - toRelativeYearNum
+  - toSecond
+  - toStartOfDay
+  - toStartOfFifteenMinutes
+  - toStartOfFiveMinute
+  - toStartOfFiveMinutes
+  - toStartOfHour
+  - toStartOfInterval
+  - toStartOfISOYear
+  - toStartOfMicrosecond
+  - toStartOfMillisecond
+  - toStartOfMinute
+  - toStartOfMonth
+  - toStartOfNanosecond
+  - toStartOfQuarter
+  - toStartOfSecond
+  - toStartOfTenMinutes
+  - toStartOfWeek
+  - toStartOfYear
+  - toString
+  - toStringCutToZero
+  - toTime
+  - { name: toTime64, since: '25.8.33.6' }
+  - { name: toTime64OrNull, since: '25.8.33.6' }
+  - { name: toTime64OrZero, since: '25.8.33.6' }
+  - { name: toTimeOrNull, since: '25.8.33.6' }
+  - { name: toTimeOrZero, since: '25.8.33.6' }
+  - { name: toTimeWithFixedDate, since: '25.8.33.6' }
+  - toTimeZone
+  - toTimezone
+  - toTypeName
+  - toUInt128
+  - toUInt128OrDefault
+  - toUInt128OrNull
+  - toUInt128OrZero
+  - toUInt16
+  - toUInt16OrDefault
+  - toUInt16OrNull
+  - toUInt16OrZero
+  - toUInt256
+  - toUInt256OrDefault
+  - toUInt256OrNull
+  - toUInt256OrZero
+  - toUInt32
+  - toUInt32OrDefault
+  - toUInt32OrNull
+  - toUInt32OrZero
+  - { name: toUInt512, since: '26.12.4.14' }
+  - { name: toUInt512OrDefault, since: '26.12.4.14' }
+  - { name: toUInt512OrNull, since: '26.12.4.14' }
+  - { name: toUInt512OrZero, since: '26.12.4.14' }
+  - toUInt64
+  - toUInt64OrDefault
+  - toUInt64OrNull
+  - toUInt64OrZero
+  - toUInt8
+  - toUInt8OrDefault
+  - toUInt8OrNull
+  - toUInt8OrZero
+  - toUnixTimestamp
+  - toUnixTimestamp64Micro
+  - toUnixTimestamp64Milli
+  - toUnixTimestamp64Nano
+  - toUnixTimestamp64Second
+  - toUTCTimestamp
+  - toUUID
+  - toUUIDOrDefault
+  - toUUIDOrNull
+  - toUUIDOrZero
+  - toValidUTF8
+  - toWeek
+  - toYear
+  - toYearNumSinceEpoch
+  - toYearWeek
+  - toYYYYMM
+  - toYYYYMMDD
+  - toYYYYMMDDhhmmss
+  - { name: to_base32, since: '26.12.4.14', any_case: true }
+  - { name: to_base64, any_case: true }
+  - { name: to_base64url, since: '26.12.4.14', any_case: true }
+  - { name: to_days, any_case: true }
+  - { name: to_hex, since: '26.12.4.14', any_case: true }
+  - { name: to_unixtime, any_case: true }
+  - { name: to_utc_timestamp, any_case: true }
+  - { name: traceView, since: '26.12.4.14' }
+  - transactionID
+  - transactionLatestSnapshot
+  - transactionOldestSnapshot
+  - transform
+  - translate
+  - translateUTF8
+  - { name: trim, any_case: true }
+  - trimBoth
+  - trimLeft
+  - trimRight
+  - { name: trunc, any_case: true }
+  - { name: truncate, any_case: true }
+  - { name: tryBase32Decode, since: '25.8.33.6' }
+  - tryBase58Decode
+  - tryBase64Decode
+  - tryBase64URLDecode
+  - tryDecrypt
+  - tryIdnaEncode
+  - tryPunycodeDecode
+  - tumble
+  - tumbleEnd
+  - tumbleStart
+  - tuple
+  - tupleConcat
+  - tupleDivide
+  - tupleDivideByNumber
+  - tupleElement
+  - tupleHammingDistance
+  - tupleIntDiv
+  - tupleIntDivByNumber
+  - tupleIntDivOrZero
+  - tupleIntDivOrZeroByNumber
+  - tupleMinus
+  - tupleModulo
+  - tupleModuloByNumber
+  - tupleMultiply
+  - tupleMultiplyByNumber
+  - tupleNames
+  - tupleNegate
+  - tuplePlus
+  - { name: tuplePositiveModuloByNumber, since: '26.8.72.6' }
+  - tupleToNameValuePairs
+  - { name: ucase, any_case: true }
+  - ULIDStringToDateTime
+  - { name: unbin, any_case: true }
+  - { name: unhex, any_case: true }
+  - uniq
+  - uniqCombined
+  - uniqCombined64
+  - uniqExact
+  - uniqHLL12
+  - uniqTheta
+  - uniqThetaIntersect
+  - uniqThetaNot
+  - uniqThetaUnion
+  - uniqUpTo
+  - { name: unnest, since: '26.8.72.6', any_case: true }
+  - { name: upper, any_case: true }
+  - upperUTF8
+  - uptime
+  - url
+  - urlCluster
+  - URLHash
+  - URLHierarchy
+  - URLPathHierarchy
+  - { name: url_decode, since: '26.12.4.14', any_case: true }
+  - { name: url_encode, since: '26.12.4.14', any_case: true }
+  - { name: url_extract_host, since: '26.12.4.14', any_case: true }
+  - { name: url_extract_protocol, since: '26.12.4.14', any_case: true }
+  - { name: user, any_case: true }
+  - { name: utctimestamp, any_case: true }
+  - { name: utc_timestamp, any_case: true }
+  - { name: UTMToGeo, since: '26.8.72.6' }
+  - { name: uuid, since: '26.12.4.14', any_case: true }
+  - UUIDNumToString
+  - UUIDStringToNum
+  - UUIDToNum
+  - UUIDv7ToDateTime
+  - validateNestedArraySizes
+  - values
+  - variantElement
+  - variantType
+  - varPop
+  - varPopStable
+  - varSamp
+  - varSampStable
+  - { name: var_pop, any_case: true }
+  - { name: var_samp, any_case: true }
+  - { name: vectordifference, any_case: true }
+  - { name: vectorsum, any_case: true }
+  - { name: version, any_case: true }
+  - view
+  - viewExplain
+  - viewIfPermitted
+  - visibleWidth
+  - visitParamExtractBool
+  - visitParamExtractFloat
+  - visitParamExtractInt
+  - visitParamExtractRaw
+  - visitParamExtractString
+  - visitParamExtractUInt
+  - visitParamHas
+  - { name: week, any_case: true }
+  - { name: week_of_year, since: '26.12.4.14', any_case: true }
+  - welchTTest
+  - widthBucket
+  - { name: width_bucket, any_case: true }
+  - { name: windowEnd, since: '26.12.4.14' }
+  - windowFunnel
+  - { name: windowID, until: '26.12.4.14' }
+  - { name: windowStart, since: '26.12.4.14' }
+  - { name: WKB, since: '26.3.83.10' }
+  - { name: wkb, since: '25.8.33.6' }
+  - { name: WKT, since: '26.3.83.10' }
+  - wkt
+  - wordShingleMinHash
+  - wordShingleMinHashArg
+  - wordShingleMinHashArgCaseInsensitive
+  - wordShingleMinHashArgCaseInsensitiveUTF8
+  - wordShingleMinHashArgUTF8
+  - wordShingleMinHashCaseInsensitive
+  - wordShingleMinHashCaseInsensitiveUTF8
+  - wordShingleMinHashUTF8
+  - wordShingleSimHash
+  - wordShingleSimHashCaseInsensitive
+  - wordShingleSimHashCaseInsensitiveUTF8
+  - wordShingleSimHashUTF8
+  - { name: workdaysBetween, since: '26.12.4.14' }
+  - wyHash64
+  - xor
+  - xxh3
+  - { name: xxh3_128, since: '26.3.83.10' }
+  - xxHash32
+  - xxHash64
+  - { name: xxHash64Spark, since: '26.8.72.6' }
+  - yandexConsistentHash
+  - { name: year, any_case: true }
+  - { name: yearweek, any_case: true }
+  - { name: year_of_week, since: '26.12.4.14', any_case: true }
+  - yesterday
+  - { name: ytsaurus, since: '25.8.33.6' }
+  - { name: yyyymmddhhmmsstodatetime, any_case: true }
+  - YYYYMMDDhhmmssToDateTime64
+  - { name: yyyymmddtodate, any_case: true }
+  - { name: yyyymmddtodate32, any_case: true }
+  - zeros
+  - zeros_mt
+  - { name: zip, since: '26.12.4.14', any_case: true }
+  - zookeeperSessionUptime
+  - { name: _cast, any_case: true }
+  - __actionName
+  - { name: __applyFilter, since: '26.3.83.10' }
+  - __bitBoolMaskAnd
+  - __bitBoolMaskOr
+  - __bitSwapLastTwo
+  - __bitWrapperFunc
+  - { name: __divideIntegers, since: '26.12.4.14' }
+  - __getScalar
+  - { name: __groupingForCube, since: '26.8.72.6' }
+  - { name: __groupingForGroupingSets, since: '26.8.72.6' }
+  - { name: __groupingForRollup, since: '26.8.72.6' }
+  - { name: __groupingOrdinary, since: '26.8.72.6' }
+  - { name: __hasPhraseInTokenSequences, since: '26.12.4.14' }
+  - { name: __patchPartitionID, since: '25.8.33.6' }
+  - __scalarSubqueryResult
+  - { name: __toYearCalendarOnly, since: '26.8.72.6' }

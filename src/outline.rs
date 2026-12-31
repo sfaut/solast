@@ -2,22 +2,31 @@
 //! spelling. Two texts with the same outline say the same thing in the forms
 //! of the same tree, in two dialects or not.
 
-use crate::forms::{argument_words, is_substring_by_words};
+use crate::functions::argument_words;
 use crate::token::Span;
 use crate::tree::{
     Body, Expr, ExprKind, Extra, InList, LimitForm, Literal, Name, Node, OrderItem, Query, Select,
     Statement, StatementKind, Table, TableKind, WindowReference,
 };
 
-/// One line per node, in the order of the tree, with its position.
-pub(crate) fn outline(statement: &Statement) -> Vec<(String, Span)> {
+/// Name that takes the place of the calls written another way, to compare the
+/// rest of two trees.
+pub(crate) const CALL: &str = "solast_call";
+
+/// One line per node, in the order of the tree, with its position. A call of
+/// `calls` has the line of `CALL`: only its arguments count.
+pub(crate) fn outline(statement: &Statement, calls: &[Span]) -> Vec<(String, Span)> {
     let mut lines = Vec::new();
-    visit(Node::Statement(statement), 0, &mut lines);
+    visit(Node::Statement(statement), calls, 0, &mut lines);
     lines
 }
 
-fn visit(node: Node<'_>, depth: usize, lines: &mut Vec<(String, Span)>) {
+fn visit(node: Node<'_>, calls: &[Span], depth: usize, lines: &mut Vec<(String, Span)>) {
     let line = match node {
+        Node::Expr(Expr {
+            kind: ExprKind::Function(function),
+            span,
+        }) if function.name.is(CALL) || calls.contains(span) => Some(CALL.to_string()),
         Node::Statement(statement) => Some(statement_line(statement)),
         Node::Query(query) => query_line(query),
         Node::Table(table) => table_line(table),
@@ -31,7 +40,7 @@ fn visit(node: Node<'_>, depth: usize, lines: &mut Vec<(String, Span)>) {
         }
         None => depth,
     };
-    node.children(&mut |child| visit(child, depth, lines));
+    node.children(&mut |child| visit(child, calls, depth, lines));
 }
 
 fn statement_line(statement: &Statement) -> String {
@@ -279,14 +288,7 @@ fn expr_line(expr: &Expr) -> Option<String> {
                 None => String::new(),
             };
             let arguments = function.arguments.as_ref().map(|arguments| {
-                let mut words = argument_words(function);
-                if is_substring_by_words(function) {
-                    // `SUBSTRING(a FROM 3)` is `SUBSTRING(a, 3)`.
-                    words.fill("");
-                } else if function.name.is("TRIM") && words == ["", "FROM"] {
-                    // `TRIM('x' FROM a)` is `TRIM(BOTH 'x' FROM a)`.
-                    words[0] = "BOTH";
-                }
+                let words = argument_words(function);
                 format!(
                     "({} {}; {}; {})",
                     arguments.distinct,

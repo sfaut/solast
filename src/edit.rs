@@ -132,6 +132,29 @@ impl<'a> Edit<'a> {
         }
     }
 
+    /// What takes the place of exactly this part, which is no longer to make.
+    pub(crate) fn take_change(&mut self, part: Span) -> Option<String> {
+        let at = self.changes.iter().position(|(span, _)| *span == part)?;
+        Some(self.changes.remove(at).1)
+    }
+
+    /// Text of a part with its changes made, which are no longer to make: it
+    /// goes elsewhere.
+    pub(crate) fn take(&mut self, part: Span) -> String {
+        let (inside, rest) = std::mem::take(&mut self.changes)
+            .into_iter()
+            .partition(|(span, _)| part.start <= span.start && span.end <= part.end);
+        self.changes = rest;
+        let taken = Self {
+            script: self.script,
+            changes: inside,
+        };
+        // Nothing changes out of the part: its ends are those of the text.
+        let text = taken.finish().text;
+        let after = self.script.text().len() - part.end;
+        text[part.start..text.len() - after].to_string()
+    }
+
     /// Text with every change made. Of two changes that overlap, only the
     /// first asked for is made.
     pub fn finish(&self) -> Edited {
