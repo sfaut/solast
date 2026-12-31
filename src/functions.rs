@@ -2,15 +2,18 @@
 //! canonical form, which carries the meaning, and `write` spells it for an
 //! engine. Adding a function is a variant of `Call`, its spellings in
 //! `read`, those of the engines in `write`, and in `differences` what the
-//! servers do not compute alike. Of the others, the lists of
-//! `functions/<engine>.yaml` tell which engine has a function of their name.
+//! servers do not compute alike.
+//!
+//! What a name alone tells is in the files of `functions/`: the names that
+//! the engines give to one meaning (`meanings.yaml`), the calls whose values
+//! differ (`differences.yaml`), and the functions of each engine.
 //!
 //! The values were compared on 2026-12-31 on MySQL 8.0.11 and 26.10.0,
 //! MariaDB 10.6.3 and 13.0.2, PostgreSQL 12.0 and 19.0, SQLite 3.50.4,
 //! DuckDB 2.0.1, ClickHouse 25.3.1.2703 and 26.12.4.14.
 
 use crate::dialect::{Dialect, Engine};
-use crate::tree::{CastForm, Expr, ExprKind, Function, Literal};
+use crate::tree::{Argument, CastForm, Expr, ExprKind, Function, Literal};
 use crate::version::Bounds;
 use crate::writing::WarningKind;
 
@@ -21,6 +24,8 @@ use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
 pub(crate) enum Call<'a> {
     /// `SUBSTRING(value FROM start FOR length)`.
     Substring {
+        /// Of ClickHouse, which counts bytes there.
+        bytes: bool,
         value: &'a Expr,
         /// The first character without one.
         start: Option<&'a Expr>,
@@ -29,15 +34,42 @@ pub(crate) enum Call<'a> {
     },
     /// `TRIM(BOTH characters FROM value)`.
     Trim {
+        /// Of ClickHouse, which cuts bytes.
+        bytes: bool,
         side: Side,
         /// The spaces without them.
         characters: Option<&'a Expr>,
         value: &'a Expr,
     },
     /// `POSITION(searched IN value)`.
-    Position { searched: &'a Expr, value: &'a Expr },
+    Position {
+        /// Of ClickHouse, which counts bytes there.
+        bytes: bool,
+        searched: &'a Expr,
+        value: &'a Expr,
+    },
     /// `toStartOfMonth(value)` of ClickHouse: a date.
     StartOfMonth { value: &'a Expr },
+    /// Number of the day in the week.
+    DayOfWeek { days: Days, value: &'a Expr },
+    /// Digest of a text, in hexadecimal small letters.
+    Digest { digest: Digest, value: &'a Expr },
+}
+
+/// First day of the week, and its number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Days {
+    Sunday0,
+    Sunday1,
+    Monday0,
+    Monday1,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Digest {
+    Md5,
+    Sha1,
+    Sha256,
 }
 
 /// Side that `TRIM` cuts.
@@ -68,9 +100,12 @@ impl Side {
 }
 
 /// Part of a call that is written.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Piece<'a> {
+    /// In small letters when the call is.
     Text(&'static str),
+    /// Its case counts.
+    Exact(String),
     /// An argument of the first text, written for the target too.
     Argument(&'a Expr),
 }
@@ -114,7 +149,9 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
     }
     let values: Vec<&Expr> = arguments.list.iter().map(|one| &one.value).collect();
     let words = argument_words(function);
+    let exact = name.value.as_str();
     let name = name.value.to_ascii_uppercase();
+    let bytes = engine == Clickhouse;
     let mysql = engine.is_mysql_family();
     let postgresql_like = matches!(engine, Postgresql | Duckdb);
     match name.as_str() {
@@ -142,6 +179,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             // `SUBSTRING(a FROM 'x.')`: a regular expression (PostgreSQL).
             (named && start.is_none_or(|start| string(start).is_none())).then_some(
                 Call::Substring {
+                    bytes,
                     value: values[0],
                     start,
                     length,
@@ -180,16 +218,19 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 _ => return None,
             };
             (name != "BTRIM" || engine == Postgresql).then_some(Call::Trim {
+                bytes,
                 side,
                 characters,
                 value,
             })
         }
         "POSITION" if engine != Sqlite && words == ["", "IN"] => Some(Call::Position {
+            bytes,
             searched: values[0],
             value: values[1],
         }),
         "LOCATE" if mysql && words == ["", ""] => Some(Call::Position {
+            bytes,
             searched: values[0],
             value: values[1],
         }),
@@ -201,17 +242,68 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 _ => postgresql_like,
             };
             known.then_some(Call::Position {
+                bytes,
                 searched: values[1],
                 value: values[0],
             })
         }
         // Its name counts with its case there.
-        "TOSTARTOFMONTH"
-            if engine == Clickhouse
-                && words == [""]
-                && function.name.last().value == "toStartOfMonth" =>
-        {
+        "TOSTARTOFMONTH" if engine == Clickhouse && words == [""] && exact == "toStartOfMonth" => {
             Some(Call::StartOfMonth { value: values[0] })
+        }
+        "SUBSTRINGUTF8" if exact == "substringUTF8" && matches!(values.len(), 2 | 3) => {
+            Some(Call::Substring {
+                bytes: false,
+                value: values[0],
+                start: Some(values[1]),
+                length: values.get(2).copied(),
+            })
+        }
+        "POSITIONUTF8" if exact == "positionUTF8" && values.len() == 2 => Some(Call::Position {
+            bytes: false,
+            searched: values[1],
+            value: values[0],
+        }),
+        "DAYOFWEEK" | "WEEKDAY" | "ISODOW" | "TODAYOFWEEK" => {
+            let days = match (name.as_str(), engine, &values[1..]) {
+                ("DAYOFWEEK", MySql | MariaDb, []) => Days::Sunday1,
+                ("WEEKDAY", MySql | MariaDb, []) => Days::Monday0,
+                ("DAYOFWEEK" | "WEEKDAY", Duckdb, []) => Days::Sunday0,
+                ("ISODOW", Duckdb, []) => Days::Monday1,
+                ("DAYOFWEEK", Clickhouse, []) => Days::Monday1,
+                ("TODAYOFWEEK", Clickhouse, mode) if exact == "toDayOfWeek" => match mode {
+                    [] => Days::Monday1,
+                    [mode] => match number(mode)? {
+                        0 => Days::Monday1,
+                        1 => Days::Monday0,
+                        2 => Days::Sunday0,
+                        3 => Days::Sunday1,
+                        _ => return None,
+                    },
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            Some(Call::DayOfWeek {
+                days,
+                value: values[0],
+            })
+        }
+        "MD5" | "SHA" | "SHA1" | "SHA2" | "SHA256" => {
+            let digest = match (name.as_str(), &values[1..]) {
+                // The bytes, and not their digits, in ClickHouse; so are
+                // those of `sha256` in PostgreSQL.
+                ("MD5", []) if engine != Clickhouse && engine != Sqlite => Digest::Md5,
+                ("SHA", []) if mysql => Digest::Sha1,
+                ("SHA1", []) if mysql || engine == Duckdb => Digest::Sha1,
+                ("SHA2", [size]) if mysql && number(size) == Some(256) => Digest::Sha256,
+                ("SHA256", []) if engine == Duckdb => Digest::Sha256,
+                _ => return None,
+            };
+            Some(Call::Digest {
+                digest,
+                value: values[0],
+            })
         }
         _ => None,
     }
@@ -221,13 +313,70 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
 /// arguments when `verbose` asks for them and the target reads them; `None`
 /// when the target has no such call.
 pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Option<Vec<Piece<'a>>> {
-    use Piece::{Argument, Text};
+    use Piece::{Argument, Exact, Text};
     let engine = target.engine();
+    let exact = |text: &str| Exact(text.to_string());
     Some(match *call {
+        // The characters of ClickHouse have their own functions, in one
+        // spelling.
+        Call::Substring {
+            bytes: false,
+            value,
+            start,
+            length,
+        } if engine == Clickhouse => {
+            let mut pieces = vec![exact("substringUTF8("), Argument(value), Text(", ")];
+            pieces.push(start.map_or(Text("1"), Argument));
+            if let Some(length) = length {
+                pieces.extend([Text(", "), Argument(length)]);
+            }
+            pieces.push(Text(")"));
+            pieces
+        }
+        Call::Position {
+            bytes: false,
+            searched,
+            value,
+        } if engine == Clickhouse => vec![
+            exact("positionUTF8("),
+            Argument(value),
+            Text(", "),
+            Argument(searched),
+            Text(")"),
+        ],
+        // Its `TRIM` would cut a half of `à` for `é`.
+        Call::Trim {
+            bytes: false,
+            side,
+            characters: Some(characters),
+            value,
+        } if engine == Clickhouse && string(characters).is_some_and(|text| !text.is_ascii()) => {
+            let mut set = String::new();
+            for letter in string(characters)?.chars() {
+                // Once for the expression, once for the string.
+                match letter {
+                    '\\' => set += r"\\\\",
+                    '[' | ']' | '^' | '-' => set.extend([r"\\", letter.to_string().as_str()]),
+                    '\'' => set += "''",
+                    _ => set.push(letter),
+                }
+            }
+            let pattern = match side {
+                Side::Both => format!("^[{set}]+|[{set}]+$"),
+                Side::Leading => format!("^[{set}]+"),
+                Side::Trailing => format!("[{set}]+$"),
+            };
+            vec![
+                exact("replaceRegexpAll("),
+                Argument(value),
+                Exact(format!(", '{pattern}', '')")),
+            ]
+        }
         Call::Substring {
             value,
             start,
             length,
+            ..
         } => {
             let name = if engine == Sqlite && !target.has(SQLITE_SUBSTRING) {
                 "SUBSTR("
@@ -251,6 +400,7 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             side,
             characters,
             value,
+            ..
         } => {
             let words = match engine {
                 Sqlite => false,
@@ -292,14 +442,18 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
                 None => vec![Text(side.function()), Text("("), Argument(value), Text(")")],
             }
         }
-        Call::Position { searched, value } if engine == Sqlite => vec![
+        Call::Position {
+            searched, value, ..
+        } if engine == Sqlite => vec![
             Text("INSTR("),
             Argument(value),
             Text(", "),
             Argument(searched),
             Text(")"),
         ],
-        Call::Position { searched, value } => {
+        Call::Position {
+            searched, value, ..
+        } => {
             let mut pieces = vec![Text("POSITION(")];
             // `IN` is an operator too.
             for (argument, after) in [(searched, " IN "), (value, ")")] {
@@ -322,6 +476,49 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             };
             vec![Text(before), Argument(value), Text(after)]
         }
+        Call::DayOfWeek { days, value } => {
+            use Days::{Monday0, Monday1, Sunday0, Sunday1};
+            let (before, after) = match (engine, days) {
+                (MySql | MariaDb, Sunday0) => ("(DAYOFWEEK(", ") - 1)"),
+                (MySql | MariaDb, Sunday1) => ("DAYOFWEEK(", ")"),
+                (MySql | MariaDb, Monday0) => ("WEEKDAY(", ")"),
+                (MySql | MariaDb, Monday1) => ("(WEEKDAY(", ") + 1)"),
+                (Postgresql, Sunday0) => ("CAST(EXTRACT(DOW FROM ", ") AS INTEGER)"),
+                (Postgresql, Sunday1) => ("(CAST(EXTRACT(DOW FROM ", ") AS INTEGER) + 1)"),
+                (Postgresql, Monday0) => ("(CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER) - 1)"),
+                (Postgresql, Monday1) => ("CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER)"),
+                (Sqlite, Sunday0) => ("CAST(strftime('%w', ", ") AS INTEGER)"),
+                (Sqlite, Sunday1) => ("(CAST(strftime('%w', ", ") AS INTEGER) + 1)"),
+                (Sqlite, Monday0) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7)"),
+                (Sqlite, Monday1) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7 + 1)"),
+                (Duckdb, Sunday0) => ("dayofweek(", ")"),
+                (Duckdb, Sunday1) => ("(dayofweek(", ") + 1)"),
+                (Duckdb, Monday0) => ("(isodow(", ") - 1)"),
+                (Duckdb, Monday1) => ("isodow(", ")"),
+                (Clickhouse, Sunday0) => ("toDayOfWeek(", ", 2)"),
+                (Clickhouse, Sunday1) => ("toDayOfWeek(", ", 3)"),
+                (Clickhouse, Monday0) => ("toDayOfWeek(", ", 1)"),
+                (Clickhouse, Monday1) => ("toDayOfWeek(", ")"),
+            };
+            vec![exact(before), Argument(value), exact(after)]
+        }
+        Call::Digest { digest, value } => {
+            let (before, after) = match (engine, digest) {
+                (Clickhouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
+                (Clickhouse, Digest::Sha1) => ("lower(hex(SHA1(", ")))"),
+                (Clickhouse, Digest::Sha256) => ("lower(hex(SHA256(", ")))"),
+                (_, Digest::Md5) => ("MD5(", ")"),
+                (_, Digest::Sha1) => ("SHA1(", ")"),
+                (MySql | MariaDb, Digest::Sha256) => ("SHA2(", ", 256)"),
+                (Postgresql, Digest::Sha256) => ("ENCODE(SHA256(CONVERT_TO(", ", 'UTF8')), 'hex')"),
+                (_, Digest::Sha256) => ("SHA256(", ")"),
+            };
+            if engine == Clickhouse {
+                vec![exact(before), Argument(value), exact(after)]
+            } else {
+                vec![Text(before), Argument(value), Text(after)]
+            }
+        }
     })
 }
 
@@ -334,9 +531,8 @@ pub(crate) fn differences(
 ) -> Vec<(WarningKind, String)> {
     let mut found = Vec::new();
     let mysql = source.is_mysql_family() != target.is_mysql_family();
-    let bytes = (source == Clickhouse) != (target == Clickhouse);
-    let mut count = |function: &str| {
-        if bytes {
+    let mut count = |bytes: bool, function: &str| {
+        if bytes && target != Clickhouse {
             found.push((
                 WarningKind::CountsBytes,
                 format!("{function} counts bytes in ClickHouse, and characters elsewhere"),
@@ -344,8 +540,13 @@ pub(crate) fn differences(
         }
     };
     match *call {
-        Call::Substring { start, length, .. } => {
-            count("SUBSTRING");
+        Call::Substring {
+            bytes,
+            start,
+            length,
+            ..
+        } => {
+            count(bytes, "SUBSTRING");
             // What a start under 1 gives.
             let under = |engine| match engine {
                 MySql | MariaDb | Clickhouse => 0,
@@ -373,13 +574,15 @@ pub(crate) fn differences(
                 ));
             }
         }
-        Call::Trim { characters, .. } => {
+        Call::Trim {
+            bytes, characters, ..
+        } => {
             // `é` cuts a half of `à`.
             if characters
                 .and_then(string)
                 .is_some_and(|text| !text.is_ascii())
             {
-                count("TRIM");
+                count(bytes, "TRIM");
             }
             let several = characters.is_some_and(|characters| {
                 string(characters).is_none_or(|text| text.chars().count() > 1)
@@ -392,8 +595,10 @@ pub(crate) fn differences(
                 ));
             }
         }
-        Call::Position { searched, .. } => {
-            count("POSITION");
+        Call::Position {
+            bytes, searched, ..
+        } => {
+            count(bytes, "POSITION");
             let letters = string(searched).is_none_or(|text| text.chars().any(char::is_alphabetic));
             if mysql && letters {
                 found.push((
@@ -403,7 +608,7 @@ pub(crate) fn differences(
                 ));
             }
         }
-        Call::StartOfMonth { .. } => {}
+        Call::StartOfMonth { .. } | Call::DayOfWeek { .. } | Call::Digest { .. } => {}
     }
     found
 }
@@ -416,9 +621,34 @@ struct Known {
     bounds: Bounds,
 }
 
+/// Names that the engines give to one function.
+pub(crate) struct Meaning {
+    meaning: &'static str,
+    arguments: usize,
+    /// By engine, in the order of `Engine::ALL`: the first one is written.
+    names: [&'static [&'static str]; 6],
+}
+
+/// A call that gives several values, measured on the servers.
+struct Difference {
+    /// Name of the function, or its meaning.
+    label: &'static str,
+    /// `('Été', 2)`.
+    call: &'static str,
+    arguments: usize,
+    /// Places of the arguments under 0.
+    negative: &'static [usize],
+    /// With NULL.
+    null: bool,
+    /// With a letter out of ASCII.
+    accent: bool,
+    /// Each value, with the engines that give it.
+    values: &'static [(&'static [usize], &'static str)],
+}
+
 /// Tables written by `build.rs`.
 mod tables {
-    use super::Known;
+    use super::{Difference, Known, Meaning};
     use crate::version::{Bounds, Version};
 
     include!(concat!(env!("OUT_DIR"), "/functions.rs"));
@@ -440,6 +670,111 @@ pub(crate) fn is_known(name: &str, dialect: Dialect) -> bool {
         .iter()
         .take_while(|one| one.name.eq_ignore_ascii_case(name))
         .any(|one| (one.any_case || one.name == name) && dialect.has(one.bounds))
+}
+
+/// The meaning of a call that a name alone tells.
+pub(crate) fn meaning(function: &Function, engine: Engine) -> Option<&'static Meaning> {
+    let arguments = function.arguments.as_ref()?;
+    let [name] = &function.name.parts[..] else {
+        return None;
+    };
+    // `a.upper()` of DuckDB: the argument comes first.
+    let first = arguments.list.first()?;
+    if name.quoted || first.value.span.start < name.span.start {
+        return None;
+    }
+    tables::MEANINGS
+        .iter()
+        .find(|one| one.arguments == arguments.list.len() && one.has(&name.value, engine))
+}
+
+impl Meaning {
+    fn has(&self, name: &str, engine: Engine) -> bool {
+        self.names[engine as usize].iter().any(|one| {
+            // `lengthUTF8` counts with its case.
+            let exact = one.contains(|c: char| c.is_ascii_lowercase());
+            *one == name || !exact && one.eq_ignore_ascii_case(name)
+        })
+    }
+
+    /// The name that `target` gives it, its own one or `name` if it has it.
+    pub(crate) fn name(
+        &self,
+        name: &str,
+        target: Dialect,
+        canonical: bool,
+    ) -> Option<&'static str> {
+        let engine = target.engine();
+        let known = self.names[engine as usize]
+            .iter()
+            .find(|name| is_known(name, target))?;
+        (canonical || !self.has(name, engine)).then_some(known)
+    }
+
+    /// Does an engine have a function of this meaning?
+    pub(crate) fn is_in(&self, target: Dialect) -> bool {
+        let names = self.names[target.engine() as usize];
+        names.iter().any(|name| is_known(name, target))
+    }
+
+    pub(crate) fn label(&self) -> &'static str {
+        self.meaning
+    }
+}
+
+/// What the servers were seen to give otherwise for a function, of this name
+/// or of this meaning: `LENGTH('Été') gives 5 in MySQL and 3 in PostgreSQL`.
+pub(crate) fn difference(
+    label: &str,
+    function: &Function,
+    source: Engine,
+    target: Engine,
+) -> Option<String> {
+    let arguments = &function.arguments.as_ref()?.list;
+    let cases = || {
+        let all = tables::DIFFERENCES.iter();
+        all.filter(|one| one.label.eq_ignore_ascii_case(label))
+    };
+    let most = cases().map(|one| one.arguments).max()?;
+    let known = |expr: &Expr| string(expr).is_some() || number(expr).is_some();
+    let known = arguments.iter().all(|one| known(&one.value));
+    let ascii = |one: &Argument| string(&one.value).is_none_or(str::is_ascii);
+    let ascii = known && arguments.iter().all(ascii);
+    cases()
+        // A function of many arguments was tried with three of them.
+        .filter(|one| one.arguments == arguments.len().min(most.max(1)))
+        .filter(|one| function.over.is_some() || !one.call.contains(" OVER "))
+        // What the text itself excludes.
+        .filter(|one| !(one.null && known || one.accent && ascii))
+        .filter(|one| {
+            let mut places = one.negative.iter();
+            !places.any(|at| {
+                arguments
+                    .get(*at)
+                    .is_some_and(|one| number(&one.value).is_some())
+            })
+        })
+        .find_map(|one| {
+            let value = |engine: Engine| {
+                let mut values = one.values.iter();
+                values.find(|(engines, _)| engines.contains(&(engine as usize)))
+            };
+            let (before, after) = (value(source)?.1, value(target)?.1);
+            let shown = |value: &str| match value {
+                "" => "an empty string".to_string(),
+                "\\N" => "NULL".to_string(),
+                _ => value.to_string(),
+            };
+            (!std::ptr::eq(value(source)?, value(target)?)).then(|| {
+                format!(
+                    "{}{} gives {} in {source} and {} in {target}",
+                    function.name.last().value,
+                    one.call,
+                    shown(before),
+                    shown(after)
+                )
+            })
+        })
 }
 
 /// Does it stand as it is before and after `IN`?

@@ -3,7 +3,9 @@
 use solast::{Dialect, Engine, Script, WarningKind, WriteOptions, Written};
 
 use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
-use WarningKind::{CountsBytes, PositionCase, SubstringBounds, TrimCharacters, UnknownFunction};
+use WarningKind::{
+    CountsBytes, DifferentValue, PositionCase, SubstringBounds, TrimCharacters, UnknownFunction,
+};
 
 const DEFAULT: WriteOptions = WriteOptions {
     canonical: true,
@@ -37,12 +39,7 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
             "substring(a from 3 for 5)",
         ),
         (MySql, Postgresql, "SUBSTR(a FROM 3)", "SUBSTRING(a FROM 3)"),
-        (
-            MySql,
-            Clickhouse,
-            "MID(a, 3, 5)",
-            "SUBSTRING(a FROM 3 FOR 5)",
-        ),
+        (MySql, Clickhouse, "MID(a, 3, 5)", "substringUTF8(a, 3, 5)"),
         (
             MySql,
             Sqlite,
@@ -118,6 +115,140 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
     ] {
         let result = written(from, to, call, DEFAULT);
         assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+}
+
+#[test]
+fn gives_a_function_its_name_in_the_target() {
+    for (from, to, call, expected) in [
+        (MySql, Postgresql, "LENGTH(a)", "OCTET_LENGTH(a)"),
+        (Postgresql, MySql, "length(a)", "char_length(a)"),
+        (Postgresql, Clickhouse, "length(a)", "lengthUTF8(a)"),
+        (Clickhouse, MySql, "lengthUTF8(a)", "CHAR_LENGTH(a)"),
+        (MySql, Postgresql, "LOG(a)", "LN(a)"),
+        (Postgresql, MySql, "LOG(a)", "LOG10(a)"),
+        // Its base first, in both.
+        (Postgresql, MySql, "LOG(2, a)", "LOG(2, a)"),
+        (
+            MySql,
+            Clickhouse,
+            "UPPER(LEFT(a, 2))",
+            "upperUTF8(leftUTF8(a, 2))",
+        ),
+        (
+            MySql,
+            Postgresql,
+            "STDDEV(DISTINCT a), STDDEV(a) OVER (PARTITION BY b)",
+            "STDDEV_POP(DISTINCT a), STDDEV_POP(a) OVER (PARTITION BY b)",
+        ),
+        (Postgresql, MySql, "VARIANCE(a)", "VAR_SAMP(a)"),
+        (MySql, MySql, "UCASE(a)", "UPPER(a)"),
+        // In a call written another way.
+        (MySql, Sqlite, "LOCATE(LOG(a), b)", "INSTR(b, LN(a))"),
+        (
+            MySql,
+            Postgresql,
+            "LENGTH(SUBSTR(a, 2))",
+            "OCTET_LENGTH(SUBSTRING(a FROM 2))",
+        ),
+    ] {
+        let result = written(from, to, call, DEFAULT);
+        assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+    let options = WriteOptions {
+        canonical: false,
+        ..DEFAULT
+    };
+    let result = written(MySql, MariaDb, "UCASE(a)", options);
+    assert_eq!(result.as_deref(), Ok("UCASE(a)"));
+}
+
+#[test]
+fn writes_a_function_with_others() {
+    for (from, to, call, expected) in [
+        (MySql, Clickhouse, "LOCATE('x', a)", "positionUTF8(a, 'x')"),
+        (
+            MySql,
+            Clickhouse,
+            "trim(LEADING 'é' FROM a)",
+            "replaceRegexpAll(a, '^[é]+', '')",
+        ),
+        (
+            Postgresql,
+            Clickhouse,
+            r"BTRIM(a, 'é]\')",
+            r"replaceRegexpAll(a, '^[é\\]\\\\]+|[é\\]\\\\]+$', '')",
+        ),
+        (MySql, Duckdb, "DAYOFWEEK(a)", "(dayofweek(a) + 1)"),
+        (
+            MySql,
+            Postgresql,
+            "WEEKDAY(a)",
+            "(CAST(EXTRACT(ISODOW FROM a) AS INTEGER) - 1)",
+        ),
+        (MySql, Clickhouse, "DAYOFWEEK(a)", "toDayOfWeek(a, 3)"),
+        (Clickhouse, MySql, "toDayOfWeek(a, 1)", "WEEKDAY(a)"),
+        (Postgresql, Clickhouse, "md5(a)", "lower(hex(MD5(a)))"),
+        (
+            MySql,
+            Postgresql,
+            "SHA2(a, 256)",
+            "ENCODE(SHA256(CONVERT_TO(a, 'UTF8')), 'hex')",
+        ),
+    ] {
+        let result = written(from, to, call, DEFAULT);
+        assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+}
+
+#[test]
+fn tells_a_function_of_one_name_and_two_values() {
+    for (from, to, call, expected) in [
+        (
+            MySql,
+            Postgresql,
+            "CONCAT(a, b)",
+            Some("CONCAT(1, NULL) gives NULL in MySQL and 1 in PostgreSQL"),
+        ),
+        // More arguments than the calls tried.
+        (
+            MySql,
+            Postgresql,
+            "CONCAT(a, b, c, d)",
+            Some("CONCAT('-', 'a', NULL) gives NULL in MySQL and -a in PostgreSQL"),
+        ),
+        (MySql, Postgresql, "CONCAT('a', 'b')", None),
+        (MySql, MariaDb, "CONCAT(a, b)", None),
+        (
+            Postgresql,
+            Clickhouse,
+            "ROUND(a)",
+            Some("ROUND(2.5) gives 3 in PostgreSQL and 2 in ClickHouse"),
+        ),
+        (
+            MySql,
+            Postgresql,
+            "LEFT(a, b)",
+            Some("LEFT('abc', -1) gives an empty string in MySQL and ab in PostgreSQL"),
+        ),
+        (MySql, Postgresql, "LEFT(a, 2)", None),
+        (
+            MySql,
+            Sqlite,
+            "UPPER(a)",
+            Some("UPPER('Été') gives ÉTÉ in MySQL and ÉTé in SQLite"),
+        ),
+    ] {
+        let warnings = write(from, to, call, DEFAULT).unwrap().warnings;
+        let told: Vec<_> = warnings
+            .iter()
+            .map(|one| (one.kind, one.message.as_str()))
+            .collect();
+        let expected: Vec<_> = expected
+            .iter()
+            .map(|message| (DifferentValue, *message))
+            .collect();
+        assert_eq!(told, expected, "{call} for {to}");
     }
 }
 
@@ -257,9 +388,10 @@ fn warns_of_another_value() {
         (MySql, Postgresql, "TRIM(BOTH 'é' FROM a)", &[]),
         (MySql, MariaDb, "TRIM(BOTH 'xy' FROM a)", &[]),
         (Postgresql, Clickhouse, "TRIM(BOTH 'x' FROM a)", &[]),
+        (Postgresql, Clickhouse, "TRIM(BOTH 'é' FROM a)", &[]),
         (
-            Postgresql,
             Clickhouse,
+            Postgresql,
             "TRIM(BOTH 'é' FROM a)",
             &[CountsBytes],
         ),
@@ -268,11 +400,13 @@ fn warns_of_another_value() {
         (MySql, Postgresql, "SUBSTRING(a, -3)", &[SubstringBounds]),
         (MySql, Postgresql, "SUBSTRING(a, b)", &[SubstringBounds]),
         (MySql, Postgresql, "SUBSTRING(a, 1, b)", &[SubstringBounds]),
-        (MySql, Clickhouse, "SUBSTRING(a, -3)", &[CountsBytes]),
+        (MySql, Clickhouse, "SUBSTRING(a, -3)", &[]),
+        (Clickhouse, MySql, "SUBSTRING(a, 3)", &[CountsBytes]),
+        (Clickhouse, MySql, "substringUTF8(a, 3)", &[]),
         (Sqlite, Duckdb, "SUBSTRING(a, b, c)", &[]),
         (MySql, Postgresql, "POSITION('x' IN a)", &[PositionCase]),
         (MySql, Postgresql, "POSITION(',' IN a)", &[]),
-        (Postgresql, Clickhouse, "POSITION('x' IN a)", &[CountsBytes]),
+        (Postgresql, Clickhouse, "POSITION('x' IN a)", &[]),
     ] {
         let warnings = write(from, to, call, DEFAULT).unwrap().warnings;
         let kinds: Vec<WarningKind> = warnings.iter().map(|warning| warning.kind).collect();
@@ -297,6 +431,7 @@ fn tells_a_function_that_the_target_may_not_have() {
         (MySql, Postgresql, "COALESCE(a, b), CURRENT_DATE", true),
         (Postgresql, Duckdb, "EXTRACT(YEAR FROM a), count(*)", true),
         (MySql, Clickhouse, "UPPER(a), CONCAT(a, b)", true),
+        (MySql, Postgresql, "SHA1(a)", false),
         // The case counts there.
         (Duckdb, Clickhouse, "tostring(a)", false),
         // Its own engine: nothing to tell.
@@ -315,19 +450,15 @@ fn knows_the_common_functions_everywhere() {
         "abs",
         "avg",
         "coalesce",
-        "concat",
         "count",
         "lag",
-        "lower",
         "max",
         "min",
         "nullif",
         "rank",
         "replace",
-        "round",
         "row_number",
         "sum",
-        "upper",
     ] {
         for to in Engine::ALL {
             let from = if to == MySql { MariaDb } else { MySql };

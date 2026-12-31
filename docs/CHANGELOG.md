@@ -12,6 +12,9 @@ Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a mino
 
 - **Functions written for another engine**: `SUBSTRING`, `TRIM` and `POSITION`, under any of their names (`SUBSTR`, `MID`, `LTRIM`, `LOCATE`, `INSTR`...), take a canonical form, then the spelling of the target. `SUBSTR(a FROM 3)` becomes `SUBSTRING(a FROM 3)` for PostgreSQL, and `POSITION('x' IN a)` becomes `INSTR(a, 'x')` for SQLite. A function that the target does not have is written with those it has: `toStartOfMonth(a)` of ClickHouse becomes `CAST(DATE_FORMAT(a, '%Y-%m-01') AS DATE)` for MySQL.
 - **Warnings**: what may give another value in the target is told with its place, as `TRIM(BOTH 'xy' FROM a)`, which cuts the whole string in MySQL and each of its characters in PostgreSQL. A function that the target does not have, as `cityHash64` for MySQL, is told too, where it was written without a word.
+- **Functions by their meaning**: `LENGTH(a)` of MySQL becomes `OCTET_LENGTH(a)` for PostgreSQL, where `LENGTH` counts characters, `LOG(a)` becomes `LN(a)`, and `STDDEV(a)` becomes `STDDEV_POP(a)`. `DAYOFWEEK`, `WEEKDAY`, `MD5`, `SHA1` and `SHA2(a, 256)` are written with the functions of the target.
+- **Characters in ClickHouse**: `SUBSTRING`, `POSITION`, `UPPER`, `LEFT`... of the other engines become `substringUTF8`, `positionUTF8`, `upperUTF8`, `leftUTF8`..., since its own ones count bytes.
+- **Functions of one name and several values**: the functions that several engines share were compared on the servers. Those that differ give a `DifferentValue` warning with an example, as `ROUND(2.5)`, 3 in PostgreSQL and 2 in ClickHouse. The [site](https://sfaut.github.io/solast/functions/) lists them.
 - **Options of the writing**: `canonical` (`SUBSTR` becomes `SUBSTRING`), `verbose` (`FROM` and `FOR` rather than commas) and `strict` (a warning is an error). They count for the engine of the text too.
 
 ### 🐛 Fixes

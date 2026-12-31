@@ -1,0 +1,1119 @@
+# Functions that give another value in another engine, under one name or
+# under the names of meanings.yaml.
+#
+# Written by tools/compare_functions.py, which asks the servers: do not
+# change it by hand. Versions: mysql 26.10.0, mariadb 13.0.2, postgresql 19.0, sqlite 3.50.4, duckdb 2.0.1, clickhouse 26.12.4.14.
+# `x` holds five rows: 1, 2, 2, 5 and NULL; with OVER, the first four.
+#
+# An engine without a value refuses the call. NULL, NaN and the infinites,
+# given out of the domain of a function (`SQRT(-2)`), count as the same.
+
+differences:
+  - name: addtime
+    calls:
+      - call: '(2.567, 1)'
+        arguments: 2
+        mysql: '00:00:03.567000'
+        mariadb: '00:00:03.567'
+  - name: age
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        postgresql: '2 years 10 mons 2 days'
+        duckdb: '2 years 10 months 2 days'
+      - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
+        arguments: 2
+        postgresql: '-2 years -10 mons -2 days'
+        duckdb: '-2 years -10 months -2 days'
+  - name: any_value
+    calls:
+      - call: '(x)'
+        arguments: 1
+        mysql: '1, 2, 2, 5, NULL'
+        postgresql, duckdb, clickhouse: '1'
+  - name: array_agg
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        postgresql: '{"2026-12-31 23:59:58"}'
+        duckdb, clickhouse: '[''2026-12-31 23:59:58'']'
+      - call: '(1 = 1)'
+        arguments: 1
+        postgresql: '{t}'
+        duckdb: '[true]'
+        clickhouse: '[1]'
+  - name: ascii
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, clickhouse: '195'
+        postgresql, duckdb: '201'
+  - name: bar
+    calls:
+      - call: '(1, 2, 3)'
+        arguments: 3
+        duckdb: '                                                            …'
+        clickhouse: ''
+      - call: '(5, 0, 10, 5)'
+        arguments: 4
+        duckdb: '██▌  '
+        clickhouse: '██▌'
+  - name: bin
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql, mariadb: '0'
+        duckdb, clickhouse: '011000010110001001100011'
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb, duckdb: '11'
+        clickhouse: '00000011'
+  - name: bit_and
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '18446744073709551614'
+        postgresql, duckdb, clickhouse: '-2'
+  - name: bit_count
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '63'
+        duckdb: '31'
+      - call: '(''12.5'')'
+        arguments: 1
+        mysql: '2'
+        mariadb: '3'
+  - name: bit_or
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '18446744073709551614'
+        postgresql, duckdb, clickhouse: '-2'
+  - name: bit_xor
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '18446744073709551614'
+        postgresql, duckdb, clickhouse: '-2'
+  - name: char
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mysql, mariadb: '\x03'
+        sqlite, clickhouse: '\x02'
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '\xff\xff\xff\xfe'
+        sqlite: '�'
+        clickhouse: '\xfe'
+      - call: '(100, 10)'
+        arguments: 2
+        mysql, mariadb, clickhouse: 'd'
+        sqlite: 'd\x0a'
+      - call: '(2.567, 1)'
+        arguments: 2
+        mysql, mariadb: '\x03\x01'
+        sqlite, clickhouse: '\x02\x01'
+      - call: '(''a,b,c'', '','', -1)'
+        arguments: 3
+        mysql, mariadb: '\x00\x00\xff\xff\xff\xff'
+        sqlite: '\x00\x00�'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb: '\x00\x00'
+        sqlite: '\x00\x00\x00'
+        clickhouse: '\N'
+      - call: '(2024, 2, 29, 1, 2, 3)'
+        arguments: 6
+        mysql, mariadb: '\x07\xe8\x02\x1d\x01\x02\x03'
+        sqlite: 'ߨ\x02\x1d\x01\x02\x03'
+        clickhouse: '\xe8\x02\x1d\x01\x02\x03'
+  - name: chr
+    calls:
+      - call: '(255)'
+        arguments: 1
+        mariadb: 'NULL'
+        postgresql, duckdb: 'ÿ'
+  - name: coercibility
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql: '4'
+        mariadb: '6'
+  - name: collation
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql: 'utf8mb4_0900_ai_ci'
+        mariadb: 'utf8mb4_uca1400_ai_ci'
+  - name: concat
+    calls:
+      - call: '(1, NULL)'
+        arguments: 2
+        mysql, mariadb, clickhouse: 'NULL'
+        postgresql, sqlite, duckdb: '1'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb, clickhouse: 'NULL'
+        postgresql, sqlite, duckdb: '-a'
+  - name: concat_ws
+    calls:
+      - call: '(''a'', NULL)'
+        arguments: 2
+        mysql, mariadb, postgresql, sqlite, duckdb: ''
+        clickhouse: '\N'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb, postgresql, sqlite, duckdb: 'a'
+        clickhouse: '\N'
+  - name: dayofweek
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mysql, mariadb: '5'
+        duckdb, clickhouse: '4'
+  - name: divide
+    calls:
+      - call: '(7, 3)'
+        arguments: 2
+        duckdb: '2'
+        clickhouse: '2.3333333333333335'
+  - name: encode
+    calls:
+      - call: '(''abc'', ''hex'')'
+        arguments: 2
+        mariadb: '\xfd\xfaf'
+        postgresql: '616263'
+  - name: format
+    calls:
+      - call: '(''abc'', 2)'
+        arguments: 2
+        mysql, mariadb: '0.00'
+        postgresql, sqlite, duckdb, clickhouse: 'abc'
+      - call: '(''a'', NULL)'
+        arguments: 2
+        mysql, mariadb, duckdb, clickhouse: 'NULL'
+        postgresql, sqlite: 'a'
+      - call: '(''abc'', ''b'', ''x'')'
+        arguments: 3
+        mysql, mariadb: '0'
+        postgresql, sqlite, duckdb, clickhouse: 'abc'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql: '0'
+        mariadb, duckdb, clickhouse: 'NULL'
+        postgresql, sqlite: '-'
+  - name: format_bytes
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: '   3 bytes'
+        duckdb: '3 bytes'
+        clickhouse: '3.00 B'
+  - name: format_type
+    calls:
+      - call: '(7, 3)'
+        arguments: 2
+        postgresql: '???'
+        duckdb: 'NULL'
+        clickhouse: 'text'
+  - name: formatreadabledecimalsize
+    calls:
+      - call: '(3)'
+        arguments: 1
+        duckdb: '3 bytes'
+        clickhouse: '3.00 B'
+  - name: formatreadablesize
+    calls:
+      - call: '(3)'
+        arguments: 1
+        duckdb: '3 bytes'
+        clickhouse: '3.00 B'
+  - name: from_days
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql: '0000-01-03'
+        mariadb: '0000-00-00'
+        clickhouse: '1973-10-03'
+  - name: from_hex
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        duckdb: '\x0A\xBC'
+        clickhouse: '\x0a\xbc'
+  - name: from_unixtime
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        clickhouse: '1970-01-01 00:00:00'
+      - call: '(0)'
+        arguments: 1
+        mysql, clickhouse: '1970-01-01 00:00:00'
+        mariadb: 'NULL'
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'', ''%Y-%m-%d'')'
+        arguments: 2
+        mysql, mariadb: 'NULL'
+        clickhouse: '2026-12-31'
+  - name: greatest
+    calls:
+      - call: '(''abc'', ''B'')'
+        arguments: 2
+        mysql, mariadb, postgresql: 'B'
+        duckdb, clickhouse: 'abc'
+      - call: '(1, NULL)'
+        arguments: 2
+        mysql, mariadb: 'NULL'
+        postgresql, duckdb, clickhouse: '1'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb: 'NULL'
+        postgresql, duckdb, clickhouse: 'a'
+  - name: group_concat
+    calls:
+      - call: '(''abc'', ''b'')'
+        arguments: 2
+        mysql, mariadb: 'abcb'
+        sqlite, duckdb, clickhouse: 'abc'
+      - call: '(x)'
+        arguments: 1
+        mysql, mariadb, sqlite, duckdb: '1,2,2,5'
+        clickhouse: '1225'
+  - name: hex
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb, duckdb: '3'
+        sqlite: '33'
+        clickhouse: '03'
+  - name: inet6_aton
+    calls:
+      - call: '(''1.2.3.4'')'
+        arguments: 1
+        mysql, mariadb: '\x01\x02\x03\x04'
+        clickhouse: '\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x01\x02\x03…'
+  - name: initcap
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        postgresql: 'Été'
+        clickhouse: 'ÉTé'
+  - name: is_ipv4_mapped
+    calls:
+      - call: '(''1.2.3.4'')'
+        arguments: 1
+        mysql: '0'
+        mariadb: '1'
+  - name: json_array
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        mysql: '["2026-12-31 23:59:58.000000"]'
+        mariadb, sqlite, duckdb: '["2026-12-31 23:59:58"]'
+        postgresql: '["2026-12-31T23:59:58"]'
+      - call: '(1 = 1)'
+        arguments: 1
+        mysql, mariadb, postgresql, duckdb: '[true]'
+        sqlite: '[1]'
+      - call: '(1, NULL)'
+        arguments: 2
+        mysql, mariadb, sqlite, duckdb: '[1, null]'
+        postgresql: '[1]'
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'', ''%Y-%m-%d'')'
+        arguments: 2
+        mysql: '["2026-12-31 23:59:58.000000", "%Y-%m-%d"]'
+        mariadb, sqlite, duckdb: '["2026-12-31 23:59:58", "%Y-%m-%d"]'
+        postgresql: '["2026-12-31T23:59:58", "%Y-%m-%d"]'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb, sqlite, duckdb: '["-", "a", null]'
+        postgresql: '["-", "a"]'
+  - name: json_array_append
+    calls:
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.z'', 9)'
+        arguments: 3
+        mysql: '{"a": 1, "b": [1, 2]}'
+        mariadb: 'NULL'
+  - name: json_array_length
+    calls:
+      - call: '(''12.5'')'
+        arguments: 1
+        duckdb: '0'
+        clickhouse: '\N'
+  - name: json_arrayagg
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        mysql: '["2026-12-31 23:59:58.000000"]'
+        mariadb: '["2026-12-31 23:59:58"]'
+        postgresql: '["2026-12-31T23:59:58"]'
+  - name: json_extract_path
+    calls:
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        postgresql: 'NULL'
+        duckdb: '[1,2]'
+  - name: json_extract_path_text
+    calls:
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        postgresql: 'NULL'
+        duckdb: '[1,2]'
+  - name: json_group_array
+    calls:
+      - call: '(1 = 1)'
+        arguments: 1
+        sqlite: '[1]'
+        duckdb: '[true]'
+  - name: json_insert
+    calls:
+      - call: '(1, NULL, 3)'
+        arguments: 3
+        mariadb: 'NULL'
+        sqlite: '1'
+  - name: json_keys
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mariadb: 'NULL'
+        duckdb: '[]'
+      - call: '(''12.5'')'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        duckdb: '[]'
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        mysql, mariadb: 'NULL'
+        duckdb: '[]'
+  - name: json_merge_patch
+    calls:
+      - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
+        arguments: 2
+        mariadb: '2026'
+        duckdb: '"2026-12-31"'
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''{"a": 2, "c": "x"}'')'
+        arguments: 2
+        mysql, mariadb: '{"a": 2, "b": [1, 2], "c": "x"}'
+        duckdb: '{"b":[1,2],"a":2,"c":"x"}'
+  - name: json_normalize
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mariadb: 'NULL'
+        duckdb: '"2024-02-29"'
+  - name: json_objectagg
+    calls:
+      - call: '(''month'', TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 2
+        mysql: '{"month": "2026-12-31 23:59:58.000000"}'
+        mariadb: '{"month":"2026-12-31 23:59:58"}'
+  - name: json_pretty
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mariadb: 'NULL'
+        duckdb: '"2024-02-29"'
+  - name: json_query
+    calls:
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        mariadb, postgresql: '[1, 2]'
+        clickhouse: '[[1,2]]'
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.a'')'
+        arguments: 2
+        mariadb: 'NULL'
+        postgresql: '1'
+        clickhouse: '[1]'
+  - name: json_quote
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mariadb: 'NULL'
+        sqlite, duckdb: '3'
+  - name: json_replace
+    calls:
+      - call: '(1, NULL, 3)'
+        arguments: 3
+        mariadb: 'NULL'
+        sqlite: '1'
+  - name: json_set
+    calls:
+      - call: '(1, NULL, 3)'
+        arguments: 3
+        mariadb: 'NULL'
+        sqlite: '1'
+  - name: json_type
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mariadb, duckdb: 'DOUBLE'
+        sqlite: 'real'
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mariadb: 'NULL'
+        duckdb: 'VARCHAR'
+      - call: '(''12.5'')'
+        arguments: 1
+        mysql, mariadb, duckdb: 'DOUBLE'
+        sqlite: 'real'
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        sqlite: 'array'
+        duckdb: 'ARRAY'
+  - name: json_valid
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mysql: '0'
+        mariadb, sqlite, duckdb: '1'
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mysql, mariadb, sqlite: '0'
+        duckdb: 'true'
+  - name: json_value
+    calls:
+      - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
+        arguments: 2
+        mysql: '[1, 2]'
+        mariadb, postgresql, duckdb: 'NULL'
+        clickhouse: ''
+  - name: lag
+    calls:
+      - call: '(2) OVER (ORDER BY x)'
+        arguments: 1
+        mysql, mariadb, postgresql, sqlite, duckdb: '2, 2, 2, NULL'
+        clickhouse: '0, 2, 2, 2'
+  - name: lcase
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, duckdb: 'été'
+        clickhouse: 'Été'
+  - name: lead
+    calls:
+      - call: '(2) OVER (ORDER BY x)'
+        arguments: 1
+        mysql, mariadb, postgresql, sqlite, duckdb: '2, 2, 2, NULL'
+        clickhouse: '0, 2, 2, 2'
+  - name: least
+    calls:
+      - call: '(''abc'', ''B'')'
+        arguments: 2
+        mysql, mariadb, postgresql: 'abc'
+        duckdb, clickhouse: 'B'
+      - call: '(1, NULL)'
+        arguments: 2
+        mysql, mariadb: 'NULL'
+        postgresql, duckdb, clickhouse: '1'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        mysql, mariadb: 'NULL'
+        postgresql, duckdb, clickhouse: '-'
+  - name: left
+    calls:
+      - call: '(''Été'', 2)'
+        arguments: 2
+        mysql, mariadb, postgresql, duckdb: 'Ét'
+        clickhouse: 'É'
+      - call: '(''abc'', -1)'
+        arguments: 2
+        mysql, mariadb: ''
+        postgresql, duckdb, clickhouse: 'ab'
+  - name: length
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, clickhouse: '5'
+        postgresql, sqlite, duckdb: '3'
+  - name: log
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb, clickhouse: '1.0986122886681098'
+        postgresql, sqlite, duckdb: '0.47712125471966244'
+  - name: lower
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, postgresql, duckdb: 'été'
+        sqlite, clickhouse: 'Été'
+  - name: lpad
+    calls:
+      - call: '(''Été'', 2)'
+        arguments: 2
+        postgresql: 'Ét'
+        clickhouse: 'É'
+      - call: '(''Été'', 5, ''é'')'
+        arguments: 3
+        mysql, mariadb, postgresql, duckdb: 'ééÉté'
+        clickhouse: 'Été'
+  - name: makedate
+    calls:
+      - call: '(7, 3)'
+        arguments: 2
+        mysql, mariadb: '2007-01-03'
+        clickhouse: '1970-01-01'
+  - name: mbrcontains
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: '0'
+        mariadb: '1'
+  - name: md5
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mariadb, postgresql, duckdb: '900150983cd24fb0d6963f7d28e17f72'
+        clickhouse: '\x90\x01P\x98<\xd2O\xb0֖?}(\xe1\x7fr'
+  - name: microsecond
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        mysql, mariadb, clickhouse: '0'
+        duckdb: '58000000'
+  - name: millisecond
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        duckdb: '58000'
+        clickhouse: '0'
+  - name: nanosecond
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        duckdb: '58000000000'
+        clickhouse: '0'
+  - name: ntile
+    calls:
+      - call: '(x) OVER (ORDER BY x)'
+        arguments: 1
+        postgresql: '1, 1, 1, 1'
+        duckdb: '1, 1, 2, 4'
+  - name: ord
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb: '50057'
+        duckdb: '201'
+  - name: overlay
+    calls:
+      - call: '(''a,b,c'', '','', -1)'
+        arguments: 3
+        duckdb: ',a,b,c'
+        clickhouse: 'a,b,,'
+  - name: point
+    calls:
+      - call: '(7, 3)'
+        arguments: 2
+        mysql: '\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00…'
+        postgresql: '(7,3)'
+  - name: printf
+    calls:
+      - call: '(''a'', NULL)'
+        arguments: 2
+        sqlite: 'a'
+        duckdb, clickhouse: 'NULL'
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        sqlite: '-'
+        duckdb, clickhouse: 'NULL'
+  - name: quote
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: '''3'''
+        sqlite: '3'
+  - name: regexp_extract
+    calls:
+      - call: '(''-'', ''a'', NULL)'
+        arguments: 3
+        duckdb: ''
+        clickhouse: '\N'
+  - name: regexp_instr
+    calls:
+      - call: '(''abc'', ''B'')'
+        arguments: 2
+        mysql, mariadb: '2'
+        postgresql, clickhouse: '0'
+  - name: regexp_like
+    calls:
+      - call: '(''abc'', ''B'')'
+        arguments: 2
+        mysql: '1'
+        postgresql, clickhouse: 'f'
+  - name: regexp_matches
+    calls:
+      - call: '(''abc'', ''b'')'
+        arguments: 2
+        postgresql: '{b}'
+        duckdb, clickhouse: 'true'
+  - name: regexp_split_to_array
+    calls:
+      - call: '(''a'', NULL)'
+        arguments: 2
+        postgresql: 'NULL'
+        duckdb: '[a]'
+  - name: regexp_substr
+    calls:
+      - call: '(''abc'', ''B'')'
+        arguments: 2
+        mysql, mariadb: 'b'
+        postgresql: 'NULL'
+        clickhouse: ''
+      - call: '(''abc'', ''abd'')'
+        arguments: 2
+        mysql, postgresql: 'NULL'
+        mariadb, clickhouse: ''
+  - name: reverse
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, postgresql, duckdb: 'étÉ'
+        clickhouse: '\xa9\xc3t\x89\xc3'
+  - name: right
+    calls:
+      - call: '(''Été'', 2)'
+        arguments: 2
+        mysql, mariadb, postgresql, duckdb: 'té'
+        clickhouse: 'é'
+      - call: '(''abc'', -1)'
+        arguments: 2
+        mysql, mariadb: ''
+        postgresql, duckdb, clickhouse: 'bc'
+  - name: round
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mysql, mariadb, postgresql, sqlite, duckdb: '3'
+        clickhouse: '2'
+      - call: '(2.5, 0)'
+        arguments: 2
+        mysql, mariadb, postgresql, sqlite, duckdb: '3'
+        clickhouse: '2'
+      - call: '(7, -3)'
+        arguments: 2
+        mysql, mariadb, postgresql, duckdb, clickhouse: '0'
+        sqlite: '7.0'
+  - name: rpad
+    calls:
+      - call: '(''Été'', 2)'
+        arguments: 2
+        postgresql: 'Ét'
+        clickhouse: 'É'
+      - call: '(''Été'', 5, ''é'')'
+        arguments: 3
+        mysql, mariadb, postgresql, duckdb: 'Étééé'
+        clickhouse: 'Été'
+  - name: sha1
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mariadb, duckdb: 'a9993e364706816aba3e25717850c26c9cd0d89d'
+        clickhouse: '\xa9\x99>6G\x06\x81j\xba>%qxP\xc2l\x9c\xd0؝'
+  - name: sha2
+    calls:
+      - call: '(1, NULL)'
+        arguments: 2
+        mysql: 'NULL'
+        mariadb: '6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb787…'
+  - name: sha224
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        postgresql: '\x23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7'
+        clickhouse: '#\x09}"4\x05\xd8"\x86B\xa4w\xbd\xa2U\xb3*\xad\xbc你\xb3\xf7\x…'
+  - name: sha256
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        postgresql: '\xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f2…'
+        duckdb: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f200…'
+        clickhouse: '\xbax\x16\xbf\x8f\x01\xcf\xeaAA@\xde]\xae"#\xb0\x03a\xa3\x96…'
+  - name: sha384
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        postgresql: '\xcb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43…'
+        clickhouse: '\xcb\x00u?E\xa3^\x8b\xb5\xa0=i\x9a\xc6P\x07'',2\xab\x0e\xde\x…'
+  - name: sha512
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        postgresql: '\xddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b…'
+        clickhouse: 'ݯ5\xa1\x93az\xba\xccAsI\xae A1\x12\xe6\xfaN\x89\xa9~\xa2\x0a…'
+  - name: soundex
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb: 'É300'
+        clickhouse: 'T000'
+  - name: st_asgeojson
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql: '{"type": "Point", "coordinates": [1.0, 2.0]}'
+        mariadb: '{"type": "Point", "coordinates": [1, 2]}'
+  - name: st_centroid
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql: '\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00…'
+        mariadb: 'NULL'
+  - name: st_contains
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: '0'
+        mariadb: '1'
+  - name: st_convexhull
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''))'
+        arguments: 1
+        mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_difference
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_envelope
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql: '\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_geomfromgeojson
+    calls:
+      - call: '(''a'', NULL)'
+        arguments: 2
+        mysql: 'NULL'
+        mariadb: '\x00\x00\x00\x00'
+  - name: st_intersection
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''))'
+        arguments: 2
+        mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_isclosed
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql: 'NULL'
+        mariadb: '-1'
+  - name: st_length
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql: 'NULL'
+        mariadb: '0'
+  - name: st_overlaps
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: 'NULL'
+        mariadb: '0'
+  - name: st_symdifference
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_union
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 2
+        mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: stddev
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: '0'
+        postgresql, duckdb, clickhouse: 'NULL'
+  - name: strftime
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'', ''%Y-%m-%d'')'
+        arguments: 2
+        sqlite: 'NULL'
+        duckdb: '2026-12-31'
+  - name: string_agg
+    calls:
+      - call: '(''a'', NULL)'
+        arguments: 2
+        postgresql: 'a'
+        duckdb: 'NULL'
+      - call: '(x)'
+        arguments: 1
+        duckdb: '1,2,2,5'
+        clickhouse: '1225'
+  - name: subtime
+    calls:
+      - call: '(2.567, 1)'
+        arguments: 2
+        mysql: '00:00:01.567000'
+        mariadb: '00:00:01.567'
+  - name: time
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: '00:00:03'
+        sqlite: '12:00:00'
+  - name: time_format
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'', ''%Y-%m-%d'')'
+        arguments: 2
+        mysql: '2026-12-31'
+        mariadb: 'NULL'
+  - name: time_to_sec
+    calls:
+      - call: '(2.5)'
+        arguments: 1
+        mysql: '2'
+        mariadb: '2.5'
+  - name: timediff
+    calls:
+      - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
+        arguments: 2
+        mysql, mariadb: '-838:59:59'
+        sqlite: '-0002-10-02 00:00:00.000'
+        clickhouse: '89510400'
+  - name: timestamp
+    calls:
+      - call: '(0.5)'
+        arguments: 1
+        mysql: 'NULL'
+        mariadb: '0000-00-00 00:00:00.5'
+      - call: '(''12.5'')'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        clickhouse: '1970-01-01 00:00:12.500000'
+      - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
+        arguments: 2
+        mysql: '2024-02-29 00:00:00'
+        mariadb: 'NULL'
+      - call: '(''2024-02-29'', ''%Y-%m-%d'')'
+        arguments: 2
+        mysql, mariadb: 'NULL'
+        clickhouse: '2024-02-29 06:57:07.000000'
+  - name: timezone
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        postgresql: '2026-12-31 23:59:58+00'
+        duckdb: '0'
+  - name: to_date
+    calls:
+      - call: '(''a,b'', '','')'
+        arguments: 2
+        mariadb: '2026-12-31 00:00:00'
+        postgresql: '0001-01-01 BC'
+  - name: to_days
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        duckdb: '3 days'
+      - call: '(''1.2.3.4'')'
+        arguments: 1
+        mysql: '730884'
+        mariadb: '399'
+  - name: to_hex
+    calls:
+      - call: '(3)'
+        arguments: 1
+        postgresql, duckdb: '3'
+        clickhouse: '03'
+      - call: '(-2)'
+        arguments: 1
+        postgresql: 'fffffffe'
+        duckdb: 'FFFFFFFFFFFFFFFE'
+        clickhouse: 'FE'
+  - name: to_json
+    calls:
+      - call: '(TIMESTAMP ''2026-12-31 23:59:58'')'
+        arguments: 1
+        postgresql: '"2026-12-31T23:59:58"'
+        duckdb: '"2026-12-31 23:59:58"'
+  - name: to_seconds
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        duckdb: '00:00:03'
+  - name: trunc
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mariadb: 'NULL'
+        postgresql, sqlite, duckdb, clickhouse: '3'
+      - call: '(7, 3)'
+        arguments: 2
+        mariadb: 'NULL'
+        postgresql, duckdb, clickhouse: '7.000'
+  - name: ucase
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, duckdb: 'ÉTÉ'
+        clickhouse: 'ÉTé'
+  - name: uncompressed_length
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql: '0'
+        mariadb: 'NULL'
+  - name: unhex
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql, mariadb, clickhouse: '\x0a\xbc'
+        sqlite: 'NULL'
+        duckdb: '\x0A\xBC'
+  - name: unicode
+    calls:
+      - call: '('''')'
+        arguments: 1
+        sqlite: 'NULL'
+        duckdb: '-1'
+  - name: unix_timestamp
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql: '0.000000'
+        mariadb: 'NULL'
+  - name: upper
+    calls:
+      - call: '(''Été'')'
+        arguments: 1
+        mysql, mariadb, postgresql, duckdb: 'ÉTÉ'
+        sqlite, clickhouse: 'ÉTé'
+  - name: variance
+    calls:
+      - call: '(3)'
+        arguments: 1
+        mysql, mariadb: '0'
+        postgresql, duckdb: 'NULL'
+  - name: week
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mysql, mariadb, clickhouse: '8'
+        duckdb: '9'
+  - name: weekday
+    calls:
+      - call: '(DATE ''2024-02-29'')'
+        arguments: 1
+        mysql, mariadb: '3'
+        duckdb: '4'
+  - name: weight_string
+    calls:
+      - call: '(''abc'')'
+        arguments: 1
+        mysql: '\x1cG\x1c`\x1cz'
+        mariadb: ' u \x8f \xa9'
+      - call: '(5, 0, 10, 5)'
+        arguments: 4
+        mysql: '\x80\x00\x00\x00\x00\x00\x00\x05'
+        mariadb: 'NULL'
+  - name: xor
+    calls:
+      - call: '(7, 3)'
+        arguments: 2
+        duckdb: '4'
+        clickhouse: '0'
+  - meaning: first characters
+    calls:
+      - call: '(''abc'', -1)'
+        arguments: 2
+        mysql, mariadb: ''
+        postgresql, duckdb, clickhouse: 'ab'
+  - meaning: last characters
+    calls:
+      - call: '(''abc'', -1)'
+        arguments: 2
+        mysql, mariadb: ''
+        postgresql, duckdb, clickhouse: 'bc'
+
+# No call was taken by both engines: nothing is known of them.
+never_compared:
+  - age: postgresql / clickhouse
+  - approx_top_k: duckdb / clickhouse
+  - area: mariadb / postgresql
+  - array_cat: postgresql / duckdb
+  - array_length: postgresql / duckdb
+  - array_remove: postgresql / clickhouse
+  - array_reverse: postgresql / duckdb
+  - array_sort: postgresql / duckdb
+  - array_to_json: postgresql / duckdb
+  - array_to_string: postgresql / duckdb, postgresql / clickhouse
+  - bit_count: mysql / postgresql, mariadb / postgresql, postgresql / duckdb
+  - cardinality: postgresql / duckdb, postgresql / clickhouse, duckdb / clickhouse
+  - char: mysql / postgresql, mariadb / postgresql, postgresql / sqlite, postgresql / clickhouse
+  - contains: mariadb / duckdb
+  - date_bin: postgresql / clickhouse
+  - datediff: mysql / duckdb, mariadb / duckdb
+  - encode: mariadb / duckdb, postgresql / duckdb
+  - enum_first: postgresql / duckdb
+  - enum_last: postgresql / duckdb
+  - enum_range: postgresql / duckdb
+  - equals: mariadb / clickhouse
+  - exteriorring: mariadb / clickhouse
+  - flatten: duckdb / clickhouse
+  - get_bit: postgresql / duckdb
+  - histogram: duckdb / clickhouse
+  - inet6_ntoa: mysql / clickhouse, mariadb / clickhouse
+  - isclosed: mariadb / postgresql
+  - isempty: mariadb / postgresql
+  - isfinite: postgresql / clickhouse
+  - json_array_insert: mysql / sqlite, mariadb / sqlite
+  - json_each: postgresql / sqlite, postgresql / duckdb, sqlite / duckdb
+  - json_insert: mysql / duckdb, sqlite / duckdb
+  - json_replace: mysql / duckdb, sqlite / duckdb
+  - json_set: mysql / duckdb, sqlite / duckdb
+  - json_tree: sqlite / duckdb
+  - jsonb_insert: postgresql / sqlite
+  - jsonb_object: postgresql / sqlite
+  - jsonb_set: postgresql / sqlite
+  - map_keys: duckdb / clickhouse
+  - map_values: duckdb / clickhouse
+  - median: mariadb / sqlite, mariadb / duckdb, mariadb / clickhouse, sqlite / duckdb, sqlite / clickhouse
+  - mode: postgresql / duckdb
+  - octet_length: mysql / duckdb, mariadb / duckdb, postgresql / duckdb, sqlite / duckdb, duckdb / clickhouse
+  - overlaps: mariadb / postgresql
+  - path: postgresql / clickhouse
+  - percentile_cont: postgresql / sqlite
+  - percentile_disc: postgresql / sqlite
+  - polygon: mysql / postgresql
+  - quantile: duckdb / clickhouse
+  - row_to_json: postgresql / duckdb
+  - st_asbinary: mysql / duckdb, mariadb / duckdb
+  - st_asgeojson: mysql / duckdb, mariadb / duckdb
+  - st_astext: mysql / duckdb, mariadb / duckdb
+  - st_aswkb: mysql / duckdb, mariadb / duckdb
+  - st_aswkt: mysql / duckdb, mariadb / duckdb
+  - st_convexhull: mysql / clickhouse, mariadb / clickhouse
+  - st_exteriorring: mysql / clickhouse, mariadb / clickhouse
+  - st_geomfromgeojson: mysql / duckdb, mariadb / duckdb
+  - st_geomfromwkb: mysql / duckdb, mariadb / duckdb
+  - st_intersection: mariadb / clickhouse
+  - st_latfromgeohash: mysql / mariadb
+  - st_length: mysql / clickhouse, mariadb / clickhouse
+  - st_linefromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_longfromgeohash: mysql / mariadb
+  - st_mlinefromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_mpointfromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_mpolyfromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_pointfromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_polyfromwkb: mysql / clickhouse, mariadb / clickhouse
+  - st_union: mariadb / clickhouse
+  - time: mysql / postgresql, mariadb / postgresql, postgresql / sqlite
+  - time_bucket: duckdb / clickhouse
+  - timestamp: mysql / postgresql, mariadb / postgresql, postgresql / clickhouse
+  - timezone: postgresql / clickhouse, duckdb / clickhouse
+  - to_days: duckdb / clickhouse
+  - to_number: mariadb / postgresql
+  - uuid_extract_timestamp: postgresql / duckdb
+  - uuid_extract_version: postgresql / duckdb

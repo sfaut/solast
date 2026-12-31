@@ -50,7 +50,7 @@ for statement in script.statements() {
 - **Change a query with `Edit`**, never by searching words in its text: `LIMIT` can stand in a string, a comment or a subquery.
 - **The spans of an `Edit` are those of the first text**, even after several changes. Make them all, then call `finish()` once.
 - **`write_for` gives an error for what the target does not have**: show it, and do not fall back on the first text.
-- **It gives warnings with its text** for what may give another value in the target: show them, or ask for `strict` to refuse the text. The functions that it does not know, and the types, stay as they are.
+- **It gives warnings with its text** for what may give another value in the target: show them, or ask for `strict` to refuse the text. `DifferentValue` tells a function that has the same name in the target and another value. The functions that it does not know, and the types, stay as they are.
 - **Solast knows no database**: neither whether a table exists, nor the type of a column.
 
 ## Accept only what reads

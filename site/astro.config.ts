@@ -11,7 +11,7 @@ const BASE = '/solast'
 const PARTS: Part[] = [
   { label: 'Start', items: ['introduction', 'quick-start', 'playground'] },
   { label: 'Read', items: ['statements', 'tree', 'tables', 'errors', 'versions'] },
-  { label: 'Write', items: ['edit', 'translate'] },
+  { label: 'Write', items: ['edit', 'translate', 'functions'] },
   { label: 'Go further', items: ['webassembly', 'limits'] },
 ]
 

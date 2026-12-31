@@ -10,7 +10,7 @@ repository = "https://github.com/sfaut/solast"
 readme = "README.md"
 keywords = ["sql", "parser", "ast", "lexer", "dialect"]
 categories = ["parser-implementations", "database"]
-exclude = [".claude", ".github", "site", "tests/site.rs", "CLAUDE.md"]
+exclude = [".claude", ".github", "site", "tests/site.rs", "tools", "CLAUDE.md"]
 
 [lints.rust]
 unreachable_pub = "warn"
