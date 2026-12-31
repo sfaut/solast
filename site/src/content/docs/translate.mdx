@@ -22,7 +22,7 @@ The three options are `canonical` and `verbose`, on by default, and `strict`, of
 
 <Written from="mysql" text="SELECT SUBSTR(title, 3), LTRIM(title), LOCATE('-', title) FROM book" />
 
-A function that the target does not have is written with those that it has.
+A function takes the name of the target, and one that the target does not have is written with those that it has. [Functions](/solast/functions/) lists them.
 
 <Written from="clickhouse" text="SELECT toStartOfMonth(due) FROM loan" />
 
@@ -33,7 +33,8 @@ The same call does not always give the same value. What may differ is told, with
 - `TrimCharacters`: `TRIM(BOTH 'xy' FROM a)` cuts the string `xy` in MySQL and MariaDB, and each `x` or `y` elsewhere.
 - `SubstringBounds`: a start under 1 or a length under 0, or that the text does not tell.
 - `PositionCase`: `POSITION` follows the collation in MySQL and MariaDB, often in any case.
-- `CountsBytes`: ClickHouse counts bytes, where the others count characters.
+- `CountsBytes`: `SUBSTRING`, `POSITION` and `TRIM` of ClickHouse count bytes, where the others count characters.
+- `DifferentValue`: the function has the same name in the target, and gives another value for a call that the message tells. [Functions](/solast/functions/) lists them.
 - `UnknownFunction`: Solast knows no function of this name in the target. It can be one of the first engine, or one that you created.
 
 ## What is refused
@@ -48,4 +49,4 @@ A form that the target does not have is an error, with its place. It is never dr
 
 ## What stays as it is
 
-The other functions and the types are not translated: `IFNULL` stays `IFNULL`, with a warning where the target has no function of this name. A function that both engines have under one name is taken for the same one. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.
+The other functions and the types are not translated: `IFNULL` stays `IFNULL`, with a warning where the target has no function of this name. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.

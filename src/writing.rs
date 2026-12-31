@@ -12,7 +12,7 @@
 use crate::dialect::{Dialect, Engine};
 use crate::edit::{Edit, Edited, quote_name};
 use crate::forms::missing;
-use crate::functions::{self, Piece};
+use crate::functions::{self, Call, Piece};
 use crate::outline::{CALL, outline};
 use crate::script::Script;
 use crate::token::{Span, StringKind, Token, TokenKind};
@@ -95,8 +95,11 @@ pub enum WarningKind {
     SubstringBounds,
     /// `POSITION` in any case, in MySQL and MariaDB.
     PositionCase,
-    /// `SUBSTRING`, `POSITION` and `TRIM` in bytes, in ClickHouse.
+    /// `SUBSTRING`, `POSITION` and `TRIM` of ClickHouse, which count bytes.
     CountsBytes,
+    /// A function that gives another value in the target, for a call at least,
+    /// that the message tells.
+    DifferentValue,
     /// A function that Solast does not know in the target: one of the source,
     /// or one that somebody created.
     UnknownFunction,
@@ -146,6 +149,7 @@ impl Script<'_> {
             edit: Edit::new(self),
             options,
             calls: Vec::new(),
+            renamed: Vec::new(),
             unsupported: Vec::new(),
             warnings: Vec::new(),
         };
@@ -159,8 +163,10 @@ impl Script<'_> {
                 writer.statement(&statement.tree);
             } else {
                 Node::Statement(&statement.tree).walk(&mut |node| {
-                    if let Node::Expr(expr) = node {
-                        writer.call(expr);
+                    if let Node::Expr(expr) = node
+                        && !writer.call(expr)
+                    {
+                        writer.rename(expr);
                     }
                     true
                 });
@@ -179,11 +185,21 @@ impl Script<'_> {
         }
         // The calls within a call first: they go with its arguments.
         let mut compared = writer.edit.clone();
+        for (_, name, written) in &writer.renamed {
+            writer.edit.replace(*name, written.clone());
+            compared.replace(*name, CALL.to_string());
+        }
         for call in writer.calls.iter().rev() {
             call.place(&mut writer.edit, self);
             call.compared().place(&mut compared, self);
         }
-        let calls: Vec<Span> = writer.calls.iter().map(|call| call.span).collect();
+        let renamed = writer.renamed.iter().map(|(call, _, _)| *call);
+        let calls: Vec<Span> = writer
+            .calls
+            .iter()
+            .map(|call| call.span)
+            .chain(renamed)
+            .collect();
         let mut edited = writer.edit.finish();
         let trees: Vec<_> = statements
             .iter()
@@ -251,23 +267,16 @@ fn unsupported(span: Span, text: &str, target: Dialect) -> Warning {
 /// A call to write another way.
 struct Rewritten<'a> {
     span: Span,
+    /// Those of the first text, in their order: a piece may write one itself.
+    arguments: Vec<&'a Expr>,
     pieces: Vec<Piece<'a>>,
 }
 
 impl<'a> Rewritten<'a> {
-    fn arguments(&self) -> impl Iterator<Item = &'a Expr> {
-        self.pieces.iter().filter_map(|piece| match piece {
-            Piece::Argument(argument) => Some(*argument),
-            Piece::Text(_) => None,
-        })
-    }
-
     /// The same arguments under the name of `CALL`, in the order of the text.
     fn compared(&self) -> Self {
-        let mut arguments: Vec<&Expr> = self.arguments().collect();
-        arguments.sort_by_key(|argument| argument.span.start);
         let mut pieces = vec![Piece::Text(CALL), Piece::Text("(")];
-        for (index, argument) in arguments.into_iter().enumerate() {
+        for (index, argument) in self.arguments.iter().enumerate() {
             if index > 0 {
                 pieces.push(Piece::Text(", "));
             }
@@ -276,6 +285,7 @@ impl<'a> Rewritten<'a> {
         pieces.push(Piece::Text(")"));
         Self {
             span: self.span,
+            arguments: self.arguments.clone(),
             pieces,
         }
     }
@@ -292,15 +302,24 @@ impl<'a> Rewritten<'a> {
                 piece.to_string()
             }
         };
-        let mut arguments: Vec<Span> = self.arguments().map(|one| one.span).collect();
+        let kept: Vec<Span> = self
+            .pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Piece::Argument(argument) => Some(argument.span),
+                Piece::Text(_) | Piece::Exact(_) => None,
+            })
+            .collect();
+        let arguments: Vec<Span> = self.arguments.iter().map(|one| one.span).collect();
         let mut at = self.span.start;
         let mut written = String::new();
         // Arguments in the same order stay where they are, so that each one
         // keeps its position: only what is between them changes.
-        if arguments.is_sorted_by_key(|span| span.start) {
+        if kept == arguments {
             for piece in &self.pieces {
                 match piece {
                     Piece::Text(piece) => written += &spelled(piece),
+                    Piece::Exact(piece) => written += piece,
                     Piece::Argument(argument) => {
                         let gap = Span::new(at, argument.span.start);
                         let comments = comments_in(gap, edit, script);
@@ -322,16 +341,20 @@ impl<'a> Rewritten<'a> {
             edit.replace(gap, format!("{comments}{written}"));
             return;
         }
-        arguments.sort_by_key(|span| span.start);
         let mut comments = String::new();
         for span in arguments {
             comments += &comments_in(Span::new(at, span.start), edit, script);
             at = span.end;
+            // Written by a piece: its own changes are no longer to make.
+            if !kept.contains(&span) {
+                edit.take(span);
+            }
         }
         comments += &comments_in(Span::new(at, self.span.end), edit, script);
         for piece in &self.pieces {
             match piece {
                 Piece::Text(piece) => written += &spelled(piece),
+                Piece::Exact(piece) => written += piece,
                 Piece::Argument(argument) => written += &edit.take(argument.span),
             }
         }
@@ -367,6 +390,8 @@ struct Writer<'a> {
     edit: Edit<'a>,
     /// Calls to write another way, each one before those it holds.
     calls: Vec<Rewritten<'a>>,
+    /// Calls whose name alone changes: the call, its name, the new one.
+    renamed: Vec<(Span, Span, String)>,
     unsupported: Vec<Warning>,
     warnings: Vec<Warning>,
 }
@@ -402,7 +427,7 @@ impl<'a> Writer<'a> {
             }
             match node {
                 Node::Expr(expr) => {
-                    self.unknown_function(expr);
+                    self.rename(expr);
                     self.expr(expr);
                 }
                 Node::Query(query) => self.query(query),
@@ -591,6 +616,13 @@ impl<'a> Writer<'a> {
             self.refuse(expr.span);
             return true;
         };
+        // A digest that the target does not have stays as it is.
+        if let (Call::Digest { .. }, Piece::Text(before)) = (call, &pieces[0]) {
+            let name = before.split('(').next().unwrap_or_default();
+            if source != target && !functions::is_known(name, self.target) {
+                self.unknown(expr.span, name);
+            }
+        }
         let readable = functions::read(function, self.target) == Some(call);
         if let Some(pieces) = self.chosen(function, pieces, readable)
             && !self.is_written(expr, &pieces)
@@ -611,31 +643,70 @@ impl<'a> Writer<'a> {
                 .collect();
             self.calls.push(Rewritten {
                 span: expr.span,
+                arguments: function
+                    .arguments
+                    .iter()
+                    .flat_map(|all| &all.list)
+                    .map(|one| &one.value)
+                    .collect(),
                 pieces,
             });
         }
         true
     }
 
-    /// Tells a function that the target may not have.
-    fn unknown_function(&mut self, expr: &Expr) {
+    /// Gives a function the name that the target has for its meaning, and
+    /// tells the one that the target does not have, or computes otherwise.
+    fn rename(&mut self, expr: &Expr) {
         let ExprKind::Function(function) = &expr.kind else {
             return;
         };
-        let name = &function.name.last().value;
+        let (source, target) = (self.source.engine(), self.target.engine());
+        let name = function.name.last();
+        let meaning = functions::meaning(function, source).filter(|one| one.is_in(self.target));
+        if let Some(meaning) = meaning
+            && let Some(new) = meaning.name(&name.value, self.target, self.options.canonical)
+            && !new.eq_ignore_ascii_case(&name.value)
+        {
+            let small = !name.value.contains(|c: char| c.is_ascii_uppercase());
+            let any_case = !new.contains(|c: char| c.is_ascii_lowercase());
+            let new = if small && any_case {
+                new.to_ascii_lowercase()
+            } else {
+                new.to_string()
+            };
+            self.renamed.push((expr.span, name.span, new));
+        }
         // `CURRENT_DATE`, `GROUPING SETS (...)`: words of the grammar.
-        let grammar = function.arguments.is_none() || name.contains(' ');
-        if !grammar && !functions::is_known(name, self.target) {
+        let grammar = function.arguments.is_none() || name.value.contains(' ');
+        if source == target || grammar {
+            return;
+        }
+        if meaning.is_none() && !functions::is_known(&name.value, self.target) {
+            self.unknown(expr.span, &name.value);
+            return;
+        }
+        let label = meaning.map_or(name.value.as_str(), |one| one.label());
+        if let Some(message) = functions::difference(label, function, source, target) {
             self.warnings.push(Warning {
-                kind: WarningKind::UnknownFunction,
+                kind: WarningKind::DifferentValue,
                 span: expr.span,
-                message: format!(
-                    "{} {} has no function `{name}` that Solast knows",
-                    self.target.engine(),
-                    self.target.version()
-                ),
+                message,
             });
         }
+    }
+
+    /// Tells a function that the target may not have.
+    fn unknown(&mut self, span: Span, name: &str) {
+        self.warnings.push(Warning {
+            kind: WarningKind::UnknownFunction,
+            span,
+            message: format!(
+                "{} {} has no function `{name}` that Solast knows",
+                self.target.engine(),
+                self.target.version()
+            ),
+        });
     }
 
     /// The pieces of a call by the options; `None` to leave it as it is.
@@ -645,8 +716,11 @@ impl<'a> Writer<'a> {
         mut pieces: Vec<Piece<'a>>,
         readable: bool,
     ) -> Option<Vec<Piece<'a>>> {
-        let named = matches!(pieces[0], Piece::Text(name)
-            if function.name.is(name.trim_end_matches('(')));
+        let named = match &pieces[0] {
+            Piece::Text(name) => function.name.is(name.trim_end_matches('(')),
+            Piece::Exact(name) => function.name.is(name.trim_end_matches('(')),
+            Piece::Argument(_) => false,
+        };
         if !readable || self.options.canonical && !named {
             return Some(pieces);
         }
@@ -681,6 +755,10 @@ impl<'a> Writer<'a> {
         for piece in pieces {
             match piece {
                 Piece::Text(text) => wanted.extend(text.chars().filter(|c| *c != ' ')),
+                Piece::Exact(text) => {
+                    let text = text.to_ascii_uppercase();
+                    wanted.extend(text.chars().filter(|c| *c != ' '));
+                }
                 Piece::Argument(argument) => {
                     if argument.span.start < at {
                         return false;

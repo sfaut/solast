@@ -1,0 +1,86 @@
+---
+/**
+ * What Solast knows of the functions, read from its own files when the site is built: the names of
+ * each meaning, or the calls whose values differ.
+ */
+import { readFileSync } from 'node:fs'
+import { parse } from 'yaml'
+
+import { type Engine, ENGINES } from '../parser/parser.ts'
+
+interface Props {
+  of: 'meanings' | 'differences'
+}
+
+/** A line of the table: a title, then what the engines say, those that agree together. */
+interface Line {
+  title: string
+  code: boolean
+  groups: { value: string; engines: string[] }[]
+}
+
+const { of } = Astro.props
+const engines = Object.keys(ENGINES) as Engine[]
+const read = (file: string) => parse(readFileSync(`../functions/${file}.yaml`, 'utf-8'))
+
+/** One line per meaning, with the name written for each engine. */
+function meanings(): Line[] {
+  return read('meanings').meanings.map((one: Record<string, string>) => {
+    const groups: Line['groups'] = []
+    for (const engine of engines) {
+      const name = one[engine]?.split(', ')[0]
+      if (!name) continue
+      const group = groups.find(({ value }) => value === name)
+      if (group) group.engines.push(ENGINES[engine])
+      else groups.push({ value: name, engines: [ENGINES[engine]] })
+    }
+    return { title: one.meaning!, code: false, groups }
+  })
+}
+
+/** One line per call of a function that has one name and several values. */
+function differences(): Line[] {
+  const named = read('differences').differences.filter((one: { name?: string }) => one.name)
+  return named.flatMap((one: { name: string; calls: Record<string, string>[] }) =>
+    one.calls.map(({ call, arguments: _, ...values }) => ({
+      title: `${one.name}${call}`,
+      code: true,
+      groups: Object.entries(values).map(([names, value]) => ({
+        value: value === '\\N' ? 'NULL' : value,
+        engines: names.split(', ').map((name) => ENGINES[name as Engine]),
+      })),
+    })),
+  )
+}
+
+const lines = of === 'meanings' ? meanings() : differences()
+---
+
+<table>
+  <thead>
+    <tr>
+      <th>{of === 'meanings' ? 'Meaning' : 'Call'}</th>
+      <th>{of === 'meanings' ? 'Name' : 'Value'}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {lines.map(({ title, code, groups }) => (
+      <tr>
+        <td>{code ? <code>{title}</code> : title}</td>
+        <td>
+          {groups.map(({ value, engines }) => (
+            <div>
+              {value === '' ? 'An empty string' : <code>{value}</code>} {engines.join(', ')}
+            </div>
+          ))}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+<style>
+  code {
+    overflow-wrap: anywhere;
+  }
+</style>

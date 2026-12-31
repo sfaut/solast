@@ -1,0 +1,36 @@
+---
+title: Functions
+description: The functions that Solast writes for another engine, and those that give another value.
+---
+
+import Functions from '../../components/Functions.astro'
+import Written from '../../components/Written.astro'
+
+What follows was asked to the servers, and Solast works from it: this page is made of its own files.
+
+## One meaning, several names
+
+A function takes the name that the target gives to its meaning. `LENGTH` counts bytes in MySQL and characters in PostgreSQL: it does not stay `LENGTH` from one to the other.
+
+<Functions of="meanings" />
+
+## Written with other functions
+
+When the target has no function of this meaning, the call is written with those that it has.
+
+<Written from="mysql" text="SELECT DAYOFWEEK(due), SHA2(title, 256) FROM loan" />
+
+The functions of ClickHouse count bytes, but for those in `UTF8`: a text of another engine takes these.
+
+<Written
+  from="postgresql"
+  text="SELECT SUBSTRING(title, 3, 5), BTRIM(title, 'é'), md5(title) FROM book"
+/>
+
+## One name, several values
+
+These functions keep their name, and Solast gives a `DifferentValue` warning with one of these calls. It is silent when the text itself excludes the case, as `LEFT(title, 3)` for a length under 0.
+
+An engine that is not in a line refuses the call. NULL, NaN and the infinites, given out of the domain of a function, count as the same. `x` holds 1, 2, 2, 5 and NULL.
+
+<Functions of="differences" />

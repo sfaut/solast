@@ -14,7 +14,7 @@ How Solast is made, and how to change it. `README.md` is for who uses it.
 ```
 src/             the package
 keywords/        words of each engine, with their versions; build.rs makes Rust tables of them
-functions/       names of the functions of each engine, with their versions, asked to the servers
+functions/       functions of each engine, names of one meaning, values that differ: asked to the servers
 examples/        tree (shows the tree of a text), write (writes it for another engine), wasm (module for a page, and its JavaScript)
 tests/fixtures/  reference texts: commands.sql (every command), forms.sql (forms inside the queries)
 tests/integration/
@@ -51,6 +51,10 @@ A server can read a text without running it: with a last `)` added, it reads the
 2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused.
 3. What differs goes to `differences`, with a `WarningKind`. What depends on a value that is not written in the text is told too.
 4. Add its lines to `tests/integration/functions.rs`.
+
+When only the name changes, a line of `functions/meanings.yaml` is enough: the names that each engine gives to one meaning.
+
+`tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the names of `meanings.yaml`. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings.yaml`, or for a new version; its head tells how.
 
 The other functions are written as they are, with a warning when the target has none of their name in `functions/<engine>.yaml`. The head of each file tells how its names were asked, and to which versions: a new version is asked the same way.
 

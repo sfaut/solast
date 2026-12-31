@@ -64,7 +64,104 @@ fn functions() -> String {
         }
         writeln!(code, "];").unwrap();
     }
-    code
+    code + &meanings() + &differences()
+}
+
+/// Code of the table of the names of one meaning.
+fn meanings() -> String {
+    let path = "functions/meanings.yaml";
+    println!("cargo::rerun-if-changed={path}");
+    let text = fs::read_to_string(path).expect("file of meanings");
+    let mut code = "pub(super) static MEANINGS: &[Meaning] = &[\n".to_string();
+    for entry in text.split("\n  - ").skip(1) {
+        let fields: Vec<(&str, &str)> = entry
+            .lines()
+            .filter_map(|line| line.trim().split_once(": "))
+            .collect();
+        let field = |name: &str| fields.iter().find(|(key, _)| *key == name).map(|one| one.1);
+        let names = ENGINES.map(|engine| match field(engine) {
+            Some(names) => names.split(", ").collect(),
+            None => Vec::new(),
+        });
+        writeln!(
+            code,
+            "    Meaning {{ meaning: {:?}, arguments: {}, names: [{}] }},",
+            field("meaning").expect("a meaning"),
+            field("arguments").expect("a count of arguments"),
+            names.map(|names| format!("&{names:?}")).join(", "),
+        )
+        .unwrap();
+    }
+    code + "];\n"
+}
+
+/// Code of the table of the calls whose values differ.
+fn differences() -> String {
+    let path = "functions/differences.yaml";
+    println!("cargo::rerun-if-changed={path}");
+    let text = fs::read_to_string(path).expect("file of differences");
+    let text = text.split("\nnever_compared:").next().unwrap_or_default();
+    let mut code = "pub(super) static DIFFERENCES: &[Difference] = &[\n".to_string();
+    let mut label = "";
+    for entry in text.split("\n      - call: ") {
+        let mut lines = entry.lines();
+        if !label.is_empty() {
+            let call = unquoted(lines.next().expect("a call"));
+            // Places of the arguments under 0; no text of a call with one has `, `.
+            let negative: Vec<usize> = call
+                .trim_matches(['(', ')'])
+                .split(", ")
+                .enumerate()
+                .filter(|(_, one)| one.starts_with('-'))
+                .map(|(place, _)| place)
+                .collect();
+            let (null, accent) = (call.contains("NULL"), !call.is_ascii());
+            let mut arguments = "";
+            let mut values = Vec::new();
+            for line in lines
+                .by_ref()
+                .take_while(|line| line.starts_with("        "))
+            {
+                match line.trim().split_once(": ").expect("a field") {
+                    ("arguments", count) => arguments = count,
+                    (engines, value) => {
+                        let engines = engines.split(", ").map(|name| {
+                            let place = ENGINES.iter().position(|engine| *engine == name);
+                            place.expect("an engine")
+                        });
+                        values.push((engines.collect::<Vec<_>>(), unquoted(value)));
+                    }
+                }
+            }
+            let values: Vec<String> = values
+                .iter()
+                .map(|(engines, value)| format!("(&{engines:?}, {value:?})"))
+                .collect();
+            writeln!(
+                code,
+                "    Difference {{ label: {label:?}, call: {call:?}, arguments: {arguments}, negative: &{negative:?}, null: {null}, accent: {accent}, values: &[{}] }},",
+                values.join(", "),
+            )
+            .unwrap();
+        }
+        // The function of the next call.
+        let next = entry
+            .lines()
+            .rev()
+            .find_map(|line| line.strip_prefix("  - "));
+        if let Some((_, name)) = next.and_then(|line| line.split_once(": ")) {
+            label = name;
+        }
+    }
+    code + "];\n"
+}
+
+/// A text between quotes, as YAML writes it.
+fn unquoted(text: &str) -> String {
+    let inside = text
+        .strip_prefix('\'')
+        .and_then(|text| text.strip_suffix('\''));
+    inside.expect("a text between quotes").replace("''", "'")
 }
 
 /// Code of the tables of keywords, in capitals.
