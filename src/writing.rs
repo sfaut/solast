@@ -10,13 +10,14 @@
 
 use crate::dialect::{Dialect, Engine};
 use crate::edit::{Edit, Edited, quote_name};
-use crate::forms::missing;
+use crate::forms::{argument_words, has_substring_words, is_substring_by_words, missing};
 use crate::outline::outline;
 use crate::script::Script;
 use crate::token::{Span, StringKind, Token, TokenKind};
 use crate::tree::{
-    BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Ident, Limit, LimitForm, Literal,
-    LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind, UnaryOperator,
+    BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Function, Ident, Limit, LimitForm,
+    Literal, LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind,
+    UnaryOperator,
 };
 
 use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
@@ -317,6 +318,7 @@ impl<'a> Writer<'a> {
                     self.edit.replace(plural.span, unit.clone());
                 }
             }
+            ExprKind::Function(function) => self.function(function),
             ExprKind::Lambda { parameters, body } => {
                 let names: Vec<&str> = parameters.iter().map(|name| name.value.as_str()).collect();
                 let names = names.join(", ");
@@ -330,6 +332,39 @@ impl<'a> Writer<'a> {
                     .replace(Span::new(expr.span.start, body.span.start), opening);
             }
             _ => {}
+        }
+    }
+
+    /// Writes the words between the arguments: `SUBSTR(a FROM 3 FOR 5)`
+    /// becomes `SUBSTR(a, 3, 5)`.
+    fn function(&mut self, function: &Function) {
+        let target = self.target.engine();
+        let list = function.arguments.iter().flat_map(|all| &all.list);
+        let values: Vec<Span> = list.map(|argument| argument.value.span).collect();
+        if is_substring_by_words(function) && !has_substring_words(&function.name, target) {
+            for pair in values.windows(2) {
+                let between = Span::new(pair[0].end, pair[1].start);
+                let mut tokens = self.tokens_in(between).iter();
+                if let Some(word) = tokens.find(|token| token.kind == TokenKind::Word) {
+                    let before = Span::new(between.start, word.span.start);
+                    // The comma follows its value, unless a comment does.
+                    let blank = before.of(self.script.text()).trim().is_empty();
+                    let start = if blank { before.start } else { before.end };
+                    let comma = if word.span.end == between.end {
+                        ", "
+                    } else {
+                        ","
+                    };
+                    self.edit.replace(Span::new(start, word.span.end), comma);
+                }
+            }
+        }
+        // ClickHouse asks for the side.
+        if target == Clickhouse
+            && function.name.is("TRIM")
+            && argument_words(function) == ["", "FROM"]
+        {
+            self.edit.insert(values[0].start, "BOTH ");
         }
     }
 

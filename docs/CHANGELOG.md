@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a minor version may change the API: its notes say how to follow.
 
+## Unreleased
+
+### 🐛 Fixes
+
+- **Writing for another engine**: the functions with words between their arguments are written for the engines that have them, instead of being refused: `SUBSTRING(a FROM 3 FOR 5)`, `TRIM(BOTH 'x' FROM a)`, `POSITION('x' IN a)`, `CONVERT(a USING utf8mb4)`. Where only commas are read, `SUBSTRING(a FROM 3 FOR 5)` becomes `SUBSTRING(a, 3, 5)`.
+- **Writing for another engine**: `SUBSTR(a FROM 3)`, `SUBSTRING(a FROM 'x.')`, `POSITION(a, 'x')` and `TRIM(LEADING FROM a)` are no longer written as they are for an engine that refuses them or reads them another way.
+
 ## v0.1.0 (2026-12-31)
 
 ### 🚀 Launch
