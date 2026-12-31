@@ -1,0 +1,33 @@
+# Publishes the package on crates.io when the release of a version is made public.
+#
+# No token is kept: crates.io gives one for this run, as it trusts this file of this repository
+# (crates.io > solast > Settings > Trusted Publishing: owner `sfaut`, repository `solast`, workflow
+# `crates.yaml`). A version published can never be replaced.
+# https://crates.io/docs/trusted-publishing
+
+name: crates.io
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To prove to crates.io which workflow asks for the token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version of Cargo.toml
+        run: test "$GITHUB_REF_NAME" = "v$(cargo metadata --no-deps --format-version 1 | jq --raw-output '.packages[0].version')"
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

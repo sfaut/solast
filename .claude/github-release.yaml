@@ -57,6 +57,6 @@ docs:                               # "file#section", empty to skip
   workarounds: ["docs/DEVELOPER.md#Workarounds"]
   upstream_drafts: docs/upstream    # ticket drafts reproducing the bugs worked around
 ci:
-  skip_push: false                  # the push runs the tests: the release only puts the site online
+  skip_push: false                  # the push runs the tests: the release only puts the site online and publishes on crates.io
   prerelease: false                 # true: published as a pre-release, turned into a release by the CI once its files are attached
   artifacts: []                     # files the CI must attach to the release, none: Solast is a library
