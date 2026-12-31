@@ -4,6 +4,10 @@ Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a mino
 
 ## Unreleased
 
+### ⚠️ Changes to follow
+
+- **`write_for` takes its options**: `script.write_for(target)` becomes `script.write_for(target, WriteOptions::default())`. It gives a `Written`, with the text, its warnings and `origin`. Its errors are `Warning`s, with a `kind` to test and a `message` to show, in place of `Unsupported`: the form is `error.span.of(text)`.
+
 ### 🐛 Fixes
 
 - **Writing for another engine**: the functions with words between their arguments are written for the engines that have them, instead of being refused: `SUBSTRING(a FROM 3 FOR 5)`, `TRIM(BOTH 'x' FROM a)`, `POSITION('x' IN a)`, `CONVERT(a USING utf8mb4)`. Where only commas are read, `SUBSTRING(a FROM 3 FOR 5)` becomes `SUBSTRING(a, 3, 5)`.

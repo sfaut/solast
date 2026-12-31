@@ -408,20 +408,21 @@ SELECT "title" FROM book LIMIT 10 OFFSET 5
 ```
 
 ```rust
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
+let options = WriteOptions::default();
 let mysql = Dialect::latest(Engine::MySql);
 let postgresql = Dialect::latest(Engine::Postgresql);
 
 let script = Script::new("SELECT `title` FROM book LIMIT 5, 10", mysql);
 assert_eq!(
-    script.write_for(postgresql).unwrap().text,
+    script.write_for(postgresql, options).unwrap().text,
     r#"SELECT "title" FROM book LIMIT 10 OFFSET 5"#,
 );
 
 // What the target does not have is an error, never an approximation.
 let script = Script::new("SELECT * FROM book PROCEDURE ANALYSE()", Dialect::latest(Engine::MariaDb));
-assert!(script.write_for(postgresql).is_err());
+assert!(script.write_for(postgresql, options).is_err());
 ```
 
 The spelling changes: quotes, operators, casts, limits, words between arguments (`SUBSTRING(a FROM 3)`). The names of the functions and of the types stay as they are.
@@ -433,7 +434,7 @@ Solast runs in a page, without a server. This module writes a query of MySQL for
 ```rust
 use std::cell::RefCell;
 
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 thread_local! {
     /// Text exchanged with JavaScript, in UTF-8.
@@ -456,8 +457,8 @@ pub extern "C" fn translate() -> usize {
     TEXT.with_borrow_mut(|text| {
         let query = String::from_utf8_lossy(text);
         let written = Script::new(&query, Dialect::latest(Engine::MySql))
-            .write_for(Dialect::latest(Engine::Postgresql))
-            .map_or_else(|_| String::new(), |edited| edited.text);
+            .write_for(Dialect::latest(Engine::Postgresql), WriteOptions::default())
+            .map_or_else(|_| String::new(), |written| written.text);
         *text = written.into_bytes();
         text.len()
     })

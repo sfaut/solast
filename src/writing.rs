@@ -22,23 +22,78 @@ use crate::tree::{
 
 use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
 
-/// Form that the target does not have.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Unsupported {
-    /// Its position in the first text.
-    pub span: Span,
-    /// The form, as it is written.
-    pub what: String,
+/// How a text is written for a dialect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WriteOptions {
+    /// Gives the functions their canonical name, even when the target reads
+    /// the alias: `SUBSTR(a, 3)` becomes a `SUBSTRING`.
+    pub canonical: bool,
+    /// Prefers words to commas, where the target reads them: `SUBSTRING(a
+    /// FROM 3 FOR 5)`.
+    pub verbose: bool,
+    /// Makes every warning an error.
+    pub strict: bool,
 }
 
-impl std::fmt::Display for Unsupported {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "not written the same way in the target: {}", self.what)
+impl Default for WriteOptions {
+    /// Canonical and verbose, not strict.
+    fn default() -> Self {
+        Self {
+            canonical: true,
+            verbose: true,
+            strict: false,
+        }
     }
 }
 
-impl std::error::Error for Unsupported {}
+/// Text written for a dialect.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    /// The text.
+    pub text: String,
+    /// What may give another value there, in the order of the text.
+    pub warnings: Vec<Warning>,
+    edited: Edited,
+}
+
+impl Written {
+    /// Byte of the first text that a byte of the new one comes from; in what
+    /// was added, the place where it was.
+    pub fn origin(&self, position: usize) -> usize {
+        self.edited.origin(position)
+    }
+}
+
+/// What a writing has to say about a place of the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Warning {
+    /// What it is about.
+    pub kind: WarningKind,
+    /// Its position in the first text.
+    pub span: Span,
+    /// The same thing in a sentence, to show.
+    pub message: String,
+}
+
+/// What a [`Warning`] is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
+pub enum WarningKind {
+    /// The target does not have this form, or reads it another way: always an
+    /// error.
+    Unsupported,
+}
+
+impl std::fmt::Display for Warning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Warning {}
 
 impl Dialect {
     /// A name between the quotes of the engine.
@@ -58,22 +113,24 @@ impl Dialect {
 }
 
 impl Script<'_> {
-    /// The text written for another dialect.
-    ///
-    /// Only the spelling changes, not what the server does with it: the
-    /// functions, the types and the NULLs are those of the first text.
+    /// The text written for a dialect, another one or its own.
     ///
     /// # Errors
     ///
     /// Returns the forms that the target does not have, or reads another
-    /// way.
-    pub fn write_for(&self, target: Dialect) -> Result<Edited, Vec<Unsupported>> {
+    /// way; with `strict`, the warnings too.
+    pub fn write_for(
+        &self,
+        target: Dialect,
+        options: WriteOptions,
+    ) -> Result<Written, Vec<Warning>> {
         let mut writer = Writer {
             script: self,
             source: self.dialect(),
             target,
             edit: Edit::new(self),
             unsupported: Vec::new(),
+            warnings: Vec::new(),
         };
         let statements = self.statements();
         let other = target.engine() != self.dialect().engine();
@@ -91,10 +148,19 @@ impl Script<'_> {
         if !writer.unsupported.is_empty() {
             return Err(writer.unsupported);
         }
-        let edited = writer.edit.finish();
+        let mut warnings = writer.warnings;
+        warnings.sort_by_key(|warning| warning.span.start);
+        if options.strict && !warnings.is_empty() {
+            return Err(warnings);
+        }
+        let mut edited = writer.edit.finish();
         let trees: Vec<&Statement> = statements.iter().map(|statement| &statement.tree).collect();
         self.check(&edited, &trees, target)?;
-        Ok(edited)
+        Ok(Written {
+            text: std::mem::take(&mut edited.text),
+            warnings,
+            edited,
+        })
     }
 
     /// Reads the new text again: same trees, no error.
@@ -103,24 +169,21 @@ impl Script<'_> {
         edited: &Edited,
         trees: &[&Statement],
         target: Dialect,
-    ) -> Result<(), Vec<Unsupported>> {
+    ) -> Result<(), Vec<Warning>> {
         let written = Script::new(&edited.text, target);
         let read = written.statements();
-        let form = |span: Span| Unsupported {
-            span,
-            what: span.of(self.text()).to_string(),
-        };
-        let mut unsupported: Vec<Unsupported> = Vec::new();
+        let form = |span: Span| unsupported(span, self.text(), target);
+        let mut refused: Vec<Warning> = Vec::new();
         for statement in &read {
             let errors = statement.errors.iter().map(|error| error.span);
             let issues = statement.version_issues.iter().map(|issue| issue.span);
             for span in errors.chain(issues) {
                 let start = edited.origin(span.start);
-                unsupported.push(form(Span::new(start, edited.origin(span.end).max(start))));
+                refused.push(form(Span::new(start, edited.origin(span.end).max(start))));
             }
         }
-        if !unsupported.is_empty() {
-            return Err(unsupported);
+        if !refused.is_empty() {
+            return Err(refused);
         }
         // The first node that reads another way.
         for (before, after) in trees.iter().zip(&read) {
@@ -139,21 +202,29 @@ impl Script<'_> {
     }
 }
 
+/// The form at `span`, that the target does not have.
+fn unsupported(span: Span, text: &str, target: Dialect) -> Warning {
+    Warning {
+        kind: WarningKind::Unsupported,
+        span,
+        message: format!("{} has no equal for `{}`", target.engine(), span.of(text)),
+    }
+}
+
 /// Writes the nodes that the target spells another way.
 struct Writer<'a> {
     script: &'a Script<'a>,
     source: Dialect,
     target: Dialect,
     edit: Edit<'a>,
-    unsupported: Vec<Unsupported>,
+    unsupported: Vec<Warning>,
+    warnings: Vec<Warning>,
 }
 
 impl<'a> Writer<'a> {
     fn refuse(&mut self, span: Span) {
-        self.unsupported.push(Unsupported {
-            span,
-            what: span.of(self.script.text()).to_string(),
-        });
+        self.unsupported
+            .push(unsupported(span, self.script.text(), self.target));
     }
 
     fn statement(&mut self, statement: &'a Statement) {

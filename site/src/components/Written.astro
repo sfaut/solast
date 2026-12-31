@@ -37,7 +37,12 @@ const written = writtenElsewhere(text, from)
               Refused: <code>{one.refused.map(({ what }) => what).join(', ')}</code>
             </>
           ) : (
-            <code>{one.text}</code>
+            <>
+              <code>{one.text}</code>
+              {one.warnings.map(({ message }) => (
+                <p>To be checked: {message}.</p>
+              ))}
+            </>
           )}
         </td>
       </tr>

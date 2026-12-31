@@ -1,7 +1,7 @@
 //! Writing of a text for another dialect.
 
 use solast::tree::{ExprKind, InList, Node};
-use solast::{Dialect, Edit, Engine, Script};
+use solast::{Dialect, Edit, Engine, Script, WriteOptions};
 
 use crate::common::commands;
 
@@ -9,9 +9,9 @@ use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
 
 fn written(from: Engine, to: Engine, text: &str) -> Result<String, String> {
     Script::new(text, Dialect::latest(from))
-        .write_for(Dialect::latest(to))
-        .map(|edited| edited.text)
-        .map_err(|unsupported| unsupported[0].what.clone())
+        .write_for(Dialect::latest(to), WriteOptions::default())
+        .map(|written| written.text)
+        .map_err(|errors| errors[0].span.of(text).to_string())
 }
 
 #[test]
@@ -306,9 +306,14 @@ fn refuses_a_form_that_the_target_does_not_have() {
 fn refuses_a_form_of_a_later_version() {
     let text = "VALUES ROW(1)";
     let script = Script::new(text, Dialect::latest(MySql));
-    let write = |version| script.write_for(Dialect::parse(MySql, version).unwrap());
+    let write = |version| {
+        script.write_for(
+            Dialect::parse(MySql, version).unwrap(),
+            WriteOptions::default(),
+        )
+    };
     assert_eq!(write("8.0.19").unwrap().text, text);
-    assert_eq!(write("8.0.18").unwrap_err()[0].what, "ROW");
+    assert_eq!(write("8.0.18").unwrap_err()[0].span.of(text), "ROW");
 }
 
 #[test]
@@ -321,8 +326,13 @@ fn leaves_a_text_as_it_is_in_its_own_dialect() {
         {
             continue;
         }
-        let edited = script.write_for(dialect);
-        assert_eq!(edited.map(|edited| edited.text), Ok(text.to_string()));
+        let options = WriteOptions {
+            canonical: false,
+            verbose: false,
+            ..WriteOptions::default()
+        };
+        let written = script.write_for(dialect, options);
+        assert_eq!(written.map(|written| written.text), Ok(text.to_string()));
     }
 }
 
@@ -332,9 +342,9 @@ fn writes_no_text_that_the_target_cannot_read() {
         let script = Script::new(text, Dialect::latest(engine));
         for target in Engine::ALL {
             let target = Dialect::latest(target);
-            if let Ok(edited) = script.write_for(target) {
-                for statement in Script::new(&edited.text, target).statements() {
-                    assert_eq!(statement.errors, [], "{}", edited.text);
+            if let Ok(written) = script.write_for(target, WriteOptions::default()) {
+                for statement in Script::new(&written.text, target).statements() {
+                    assert_eq!(statement.errors, [], "{}", written.text);
                 }
             }
         }

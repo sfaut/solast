@@ -39,7 +39,7 @@ pub use script::{ParsedStatement, Piece, Script};
 pub use tables::Tables;
 pub use token::{Span, StringKind, Token, TokenKind};
 pub use version::{Bounds, InvalidVersion, Version};
-pub use writing::Unsupported;
+pub use writing::{Warning, WarningKind, WriteOptions, Written};
 
 /// The examples of the `README.md`, run as tests.
 #[cfg(doctest)]

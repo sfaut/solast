@@ -37,7 +37,12 @@ const written = writtenElsewhere(text, 'mysql')
               ))}
             </p>
           ) : (
-            <Code code={one.text} lang="sql" />
+            <>
+              <Code code={one.text} lang="sql" />
+              {one.warnings.map(({ message }) => (
+                <p>To be checked: {message}.</p>
+              ))}
+            </>
           )}
         </li>
       ))}

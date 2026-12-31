@@ -36,11 +36,18 @@ export interface Read {
   issues: { feature: string; span: Span }[]
 }
 
+/** A place of the text, and what is to be said about it. */
+export interface Told {
+  what: string
+  message: string
+  span: Span
+}
+
 export interface Answer {
   version: string
   unsupported: boolean
   statements: Read[]
-  written: { engine: Engine; text: string | null; refused: { what: string; span: Span }[] }[]
+  written: { engine: Engine; text: string | null; refused: Told[]; warnings: Told[] }[]
   limited: string
 }
 

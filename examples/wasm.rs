@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 thread_local! {
     /// Text exchanged with JavaScript, in UTF-8.
@@ -26,8 +26,8 @@ pub extern "C" fn translate() -> usize {
     TEXT.with_borrow_mut(|text| {
         let query = String::from_utf8_lossy(text);
         let written = Script::new(&query, Dialect::latest(Engine::MySql))
-            .write_for(Dialect::latest(Engine::Postgresql))
-            .map_or_else(|_| String::new(), |edited| edited.text);
+            .write_for(Dialect::latest(Engine::Postgresql), WriteOptions::default())
+            .map_or_else(|_| String::new(), |written| written.text);
         *text = written.into_bytes();
         text.len()
     })

@@ -38,7 +38,7 @@ for statement in script.statements() {
 | Limit the rows of a query | `Edit::new(&script).set_limit(query, 100)` |
 | Put a query in place of a table | `Edit::new(&script).add_cte(query, "book", "SELECT ...")` |
 | Change any part of a text | `edit.replace(span, "...")`, `insert`, `remove`, then `finish()` |
-| Write a query for another engine | `script.write_for(target)` |
+| Write a query for another engine | `script.write_for(target, WriteOptions::default())` |
 | Quote a name or a string | `dialect.quote_name(name)`, `dialect.quote_string(value)` |
 
 ## What goes wrong easily
@@ -113,15 +113,15 @@ assert_eq!(
 ## Write for another engine, or say why not
 
 ```rust
-use solast::{Dialect, Engine, Script};
+use solast::{Dialect, Engine, Script, WriteOptions};
 
 fn for_sqlite(text: &str) -> Result<String, String> {
     let script = Script::new(text, Dialect::latest(Engine::MySql));
-    match script.write_for(Dialect::latest(Engine::Sqlite)) {
+    match script.write_for(Dialect::latest(Engine::Sqlite), WriteOptions::default()) {
         Ok(written) => Ok(written.text),
-        Err(forms) => Err(forms
+        Err(errors) => Err(errors
             .iter()
-            .map(|form| format!("{} at byte {}", form.what, form.span.start))
+            .map(|error| format!("{error}, at byte {}", error.span.start))
             .collect::<Vec<_>>()
             .join(", ")),
     }
@@ -131,5 +131,5 @@ assert_eq!(
     for_sqlite("SELECT a <=> b FROM book"),
     Ok("SELECT a IS b FROM book".to_string()),
 );
-assert_eq!(for_sqlite("SELECT a DIV b"), Err("DIV at byte 9".to_string()));
+assert_eq!(for_sqlite("SELECT a DIV b"), Err("SQLite has no equal for `DIV`, at byte 9".to_string()));
 ```

@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use serde::{Deserialize, Serialize};
 use solast::tree::{ExprKind, Name, Node, StatementKind};
-use solast::{Dialect, Edit, Engine, ErrorCode, Script, Span};
+use solast::{Dialect, Edit, Engine, ErrorCode, Script, Span, Warning, WriteOptions};
 
 /// What the page asks.
 #[derive(Deserialize)]
@@ -82,13 +82,27 @@ struct Issue {
 struct Written {
     engine: Engine,
     text: Option<String>,
-    refused: Vec<Refused>,
+    refused: Vec<Told>,
+    warnings: Vec<Told>,
 }
 
+/// A place of the text, and what is to be said about it.
 #[derive(Serialize)]
-struct Refused {
+struct Told {
     what: String,
+    message: String,
     span: Span,
+}
+
+fn told(warnings: &[Warning], text: &str) -> Vec<Told> {
+    warnings
+        .iter()
+        .map(|warning| Told {
+            what: warning.span.of(text).to_string(),
+            message: warning.message.clone(),
+            span: warning.span.to_utf16(text),
+        })
+        .collect()
 }
 
 fn read(question: &Question) -> Answer {
@@ -110,20 +124,20 @@ fn read(question: &Question) -> Answer {
             .targets
             .iter()
             .map(|target| {
-                let written = script.write_for(target.dialect());
-                Written {
-                    engine: target.engine,
-                    refused: match &written {
-                        Ok(_) => Vec::new(),
-                        Err(forms) => forms
-                            .iter()
-                            .map(|form| Refused {
-                                what: form.what.clone(),
-                                span: form.span.to_utf16(text),
-                            })
-                            .collect(),
+                let engine = target.engine;
+                match script.write_for(target.dialect(), WriteOptions::default()) {
+                    Ok(written) => Written {
+                        engine,
+                        refused: Vec::new(),
+                        warnings: told(&written.warnings, text),
+                        text: Some(written.text),
                     },
-                    text: written.ok().map(|edited| edited.text),
+                    Err(errors) => Written {
+                        engine,
+                        refused: told(&errors, text),
+                        warnings: Vec::new(),
+                        text: None,
+                    },
                 }
             })
             .collect(),
