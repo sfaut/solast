@@ -58,7 +58,7 @@ impl Parser<'_> {
         }
         let mut parameters = Vec::new();
         // `quantile(0.9)(a)`.
-        if self.engine == Engine::Clickhouse && self.is_symbol(0, "(") {
+        if self.engine == Engine::ClickHouse && self.is_symbol(0, "(") {
             parameters = arguments
                 .list
                 .into_iter()
@@ -176,7 +176,7 @@ impl Parser<'_> {
         let position = name.is("POSITION");
         // `count(ORDER BY a)`.
         let sorted_alone =
-            matches!(self.engine, Engine::Sqlite | Engine::Duckdb) && self.are_words(0, "ORDER BY");
+            matches!(self.engine, Engine::Sqlite | Engine::DuckDb) && self.are_words(0, "ORDER BY");
         while !sorted_alone && !self.is_symbol(0, ")") && !self.at_end() {
             let separator = if arguments.list.is_empty() {
                 None
@@ -402,23 +402,23 @@ impl Parser<'_> {
         let start = self.at;
         let expr = self.named_expression();
         let mut extras: Vec<Extra> = Vec::new();
-        if self.engine == Engine::Postgresql && self.accept("USING") {
+        if self.engine == Engine::PostgreSql && self.accept("USING") {
             // Any operator: `USING <`, `USING OPERATOR(pg_catalog.<)`.
             self.pass(1);
             self.skip_parentheses();
         }
         let mut descending = None;
-        if self.accept("DESC") || self.engine == Engine::Clickhouse && self.accept("DESCENDING") {
+        if self.accept("DESC") || self.engine == Engine::ClickHouse && self.accept("DESCENDING") {
             descending = Some(true);
         } else if self.accept("ASC")
-            || self.engine == Engine::Clickhouse && self.accept("ASCENDING")
+            || self.engine == Engine::ClickHouse && self.accept("ASCENDING")
         {
             descending = Some(false);
         }
         let nulls_first = self
             .accept_any(&["NULLS FIRST", "NULLS LAST"])
             .map(|words| words == "NULLS FIRST");
-        if self.engine == Engine::Clickhouse {
+        if self.engine == Engine::ClickHouse {
             let start = self.at;
             if self.accept("COLLATE") {
                 extras.push(self.extra(start, "COLLATE", |parser| vec![parser.operand()]));

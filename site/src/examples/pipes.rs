@@ -17,6 +17,6 @@ fn operator(engine: Engine) -> Option<LogicalOperator> {
 }
 
 fn main() {
-    assert_eq!(operator(Engine::Postgresql), Some(LogicalOperator::Concat));
+    assert_eq!(operator(Engine::PostgreSql), Some(LogicalOperator::Concat));
     assert_eq!(operator(Engine::MySql), Some(LogicalOperator::Or));
 }

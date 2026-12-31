@@ -160,14 +160,14 @@ impl Parser<'_> {
     pub(super) fn shown(&mut self, command: &mut Command) {
         self.skip_until(|parser| {
             parser.is_symbol(0, ";")
-                || parser.engine == Engine::Clickhouse
+                || parser.engine == Engine::ClickHouse
                     && (parser.is_word(0, "FORMAT") || parser.are_words(0, "INTO OUTFILE"))
         });
         self.output(command);
     }
 
     fn output(&mut self, command: &mut Command) {
-        if self.engine != Engine::Clickhouse {
+        if self.engine != Engine::ClickHouse {
             return;
         }
         for (words, name) in [("INTO OUTFILE", "INTO OUTFILE"), ("FORMAT", "FORMAT")] {
@@ -201,7 +201,7 @@ impl Parser<'_> {
                     n += 1;
                 }
                 self.skip_parentheses();
-            } else if self.is_word(0, "ANALYZE") && self.engine != Engine::Clickhouse {
+            } else if self.is_word(0, "ANALYZE") && self.engine != Engine::ClickHouse {
                 self.pass(1);
                 runs = true;
             } else if self.is_any(0, EXPLAIN_OPTIONS)
@@ -605,7 +605,7 @@ impl Parser<'_> {
         if self.accept_symbol("=") || self.accept_symbol(":=") || self.accept("TO") {
             values.push(self.set_value());
             // PostgreSQL takes a list of values.
-            while self.engine == Engine::Postgresql && self.accept_symbol(",") {
+            while self.engine == Engine::PostgreSql && self.accept_symbol(",") {
                 values.push(self.set_value());
             }
         } else {
@@ -668,7 +668,7 @@ const SETTINGS: &[(&str, &str, &[Engine], Effect)] = &[
     ("TRANSACTION", "SET TRANSACTION", SERVERS, Effect::Transaction),
     ("SESSION CHARACTERISTICS AS TRANSACTION", "SET TRANSACTION", POSTGRESQL, Effect::Transaction),
     ("LOCAL TRANSACTION", "SET TRANSACTION", POSTGRESQL, Effect::Transaction),
-    ("NAMES", "SET NAMES", &[Engine::MySql, Engine::MariaDb, Engine::Postgresql], Effect::Session),
+    ("NAMES", "SET NAMES", &[Engine::MySql, Engine::MariaDb, Engine::PostgreSql], Effect::Session),
     ("CHARACTER SET", "SET CHARACTER SET", MYSQL, Effect::Session),
     ("CHARSET", "SET CHARACTER SET", MYSQL, Effect::Session),
     ("PASSWORD", "SET PASSWORD", MYSQL, Effect::Privileges),
@@ -688,13 +688,13 @@ const SETTINGS: &[(&str, &str, &[Engine], Effect)] = &[
 ];
 
 const MYSQL: &[Engine] = &[Engine::MySql, Engine::MariaDb];
-const POSTGRESQL: &[Engine] = &[Engine::Postgresql];
-const ZONES: &[Engine] = &[Engine::Postgresql, Engine::Duckdb];
+const POSTGRESQL: &[Engine] = &[Engine::PostgreSql];
+const ZONES: &[Engine] = &[Engine::PostgreSql, Engine::DuckDb];
 const SERVERS: &[Engine] = &[
     Engine::MySql,
     Engine::MariaDb,
-    Engine::Postgresql,
-    Engine::Clickhouse,
+    Engine::PostgreSql,
+    Engine::ClickHouse,
 ];
 
 /// Scope and name of `@a`, `@@a`, `@@global.a`.

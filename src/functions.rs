@@ -17,7 +17,7 @@ use crate::tree::{Argument, CastForm, Expr, ExprKind, Function, Literal};
 use crate::version::Bounds;
 use crate::writing::WarningKind;
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 
 /// A call in its canonical form.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -151,15 +151,15 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
     let words = argument_words(function);
     let exact = name.value.as_str();
     let name = name.value.to_ascii_uppercase();
-    let bytes = engine == Clickhouse;
+    let bytes = engine == ClickHouse;
     let mysql = engine.is_mysql_family();
-    let postgresql_like = matches!(engine, Postgresql | Duckdb);
+    let postgresql_like = matches!(engine, PostgreSql | DuckDb);
     match name.as_str() {
         "SUBSTRING" | "SUBSTR" | "MID" => {
             let standard = name == "SUBSTRING";
             let named = match name.as_str() {
                 "SUBSTRING" => engine != Sqlite || dialect.has(SQLITE_SUBSTRING),
-                "MID" => mysql || engine == Clickhouse,
+                "MID" => mysql || engine == ClickHouse,
                 _ => true,
             };
             let (start, length) = match words[..] {
@@ -171,7 +171,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 }
                 ["", "FOR"] if standard && postgresql_like => (None, Some(values[1])),
                 // DuckDB 1.4.4 reads it, 2.0.1 does not.
-                ["", "FOR", "FROM"] if standard && engine == Postgresql => {
+                ["", "FOR", "FROM"] if standard && engine == PostgreSql => {
                     (Some(values[2]), Some(values[1]))
                 }
                 _ => return None,
@@ -199,7 +199,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             };
             let commas = postgresql_like
                 || engine == Sqlite
-                || engine == Clickhouse && dialect.has(CLICKHOUSE_TRIM);
+                || engine == ClickHouse && dialect.has(CLICKHOUSE_TRIM);
             let (side, characters, value) = match words[..] {
                 [""] => (alone, None, values[0]),
                 ["", ""] if commas => (alone, Some(values[1]), values[0]),
@@ -207,9 +207,9 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 [first @ ("BOTH" | "LEADING" | "TRAILING"), "FROM"] => {
                     (side(first), Some(values[0]), values[1])
                 }
-                ["", "FROM"] if engine != Clickhouse => (Side::Both, Some(values[0]), values[1]),
+                ["", "FROM"] if engine != ClickHouse => (Side::Both, Some(values[0]), values[1]),
                 [first @ ("BOTH FROM" | "LEADING FROM" | "TRAILING FROM")]
-                    if engine != Clickhouse =>
+                    if engine != ClickHouse =>
                 {
                     (side(first), None, values[0])
                 }
@@ -217,7 +217,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 [first, ""] if postgresql_like => (side(first), Some(values[1]), values[0]),
                 _ => return None,
             };
-            (name != "BTRIM" || engine == Postgresql).then_some(Call::Trim {
+            (name != "BTRIM" || engine == PostgreSql).then_some(Call::Trim {
                 bytes,
                 side,
                 characters,
@@ -237,8 +237,8 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
         // The `INSTR` of ClickHouse compares in any case: another function.
         "POSITION" | "INSTR" | "STRPOS" if words == ["", ""] => {
             let known = match name.as_str() {
-                "POSITION" => engine == Clickhouse,
-                "INSTR" => mysql || matches!(engine, Sqlite | Duckdb),
+                "POSITION" => engine == ClickHouse,
+                "INSTR" => mysql || matches!(engine, Sqlite | DuckDb),
                 _ => postgresql_like,
             };
             known.then_some(Call::Position {
@@ -248,7 +248,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             })
         }
         // Its name counts with its case there.
-        "TOSTARTOFMONTH" if engine == Clickhouse && words == [""] && exact == "toStartOfMonth" => {
+        "TOSTARTOFMONTH" if engine == ClickHouse && words == [""] && exact == "toStartOfMonth" => {
             Some(Call::StartOfMonth { value: values[0] })
         }
         "SUBSTRINGUTF8" if exact == "substringUTF8" && matches!(values.len(), 2 | 3) => {
@@ -268,10 +268,10 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             let days = match (name.as_str(), engine, &values[1..]) {
                 ("DAYOFWEEK", MySql | MariaDb, []) => Days::Sunday1,
                 ("WEEKDAY", MySql | MariaDb, []) => Days::Monday0,
-                ("DAYOFWEEK" | "WEEKDAY", Duckdb, []) => Days::Sunday0,
-                ("ISODOW", Duckdb, []) => Days::Monday1,
-                ("DAYOFWEEK", Clickhouse, []) => Days::Monday1,
-                ("TODAYOFWEEK", Clickhouse, mode) if exact == "toDayOfWeek" => match mode {
+                ("DAYOFWEEK" | "WEEKDAY", DuckDb, []) => Days::Sunday0,
+                ("ISODOW", DuckDb, []) => Days::Monday1,
+                ("DAYOFWEEK", ClickHouse, []) => Days::Monday1,
+                ("TODAYOFWEEK", ClickHouse, mode) if exact == "toDayOfWeek" => match mode {
                     [] => Days::Monday1,
                     [mode] => match number(mode)? {
                         0 => Days::Monday1,
@@ -293,11 +293,11 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             let digest = match (name.as_str(), &values[1..]) {
                 // The bytes, and not their digits, in ClickHouse; so are
                 // those of `sha256` in PostgreSQL.
-                ("MD5", []) if engine != Clickhouse && engine != Sqlite => Digest::Md5,
+                ("MD5", []) if engine != ClickHouse && engine != Sqlite => Digest::Md5,
                 ("SHA", []) if mysql => Digest::Sha1,
-                ("SHA1", []) if mysql || engine == Duckdb => Digest::Sha1,
+                ("SHA1", []) if mysql || engine == DuckDb => Digest::Sha1,
                 ("SHA2", [size]) if mysql && number(size) == Some(256) => Digest::Sha256,
-                ("SHA256", []) if engine == Duckdb => Digest::Sha256,
+                ("SHA256", []) if engine == DuckDb => Digest::Sha256,
                 _ => return None,
             };
             Some(Call::Digest {
@@ -324,7 +324,7 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             value,
             start,
             length,
-        } if engine == Clickhouse => {
+        } if engine == ClickHouse => {
             let mut pieces = vec![exact("substringUTF8("), Argument(value), Text(", ")];
             pieces.push(start.map_or(Text("1"), Argument));
             if let Some(length) = length {
@@ -337,7 +337,7 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             bytes: false,
             searched,
             value,
-        } if engine == Clickhouse => vec![
+        } if engine == ClickHouse => vec![
             exact("positionUTF8("),
             Argument(value),
             Text(", "),
@@ -350,7 +350,7 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             side,
             characters: Some(characters),
             value,
-        } if engine == Clickhouse && string(characters).is_some_and(|text| !text.is_ascii()) => {
+        } if engine == ClickHouse && string(characters).is_some_and(|text| !text.is_ascii()) => {
             let mut set = String::new();
             for letter in string(characters)?.chars() {
                 // Once for the expression, once for the string.
@@ -404,13 +404,13 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
         } => {
             let words = match engine {
                 Sqlite => false,
-                Postgresql | Duckdb => verbose,
+                PostgreSql | DuckDb => verbose,
                 // No comma in MySQL, nor in every version of ClickHouse.
-                MySql | MariaDb | Clickhouse => true,
+                MySql | MariaDb | ClickHouse => true,
             };
             match characters {
                 // ClickHouse refuses any other value.
-                Some(characters) if engine == Clickhouse && string(characters).is_none() => {
+                Some(characters) if engine == ClickHouse && string(characters).is_none() => {
                     return None;
                 }
                 Some(characters) if words => vec![
@@ -430,7 +430,7 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
                     Argument(characters),
                     Text(")"),
                 ],
-                None if verbose && side != Side::Both && !matches!(engine, Sqlite | Clickhouse) => {
+                None if verbose && side != Side::Both && !matches!(engine, Sqlite | ClickHouse) => {
                     vec![
                         Text("TRIM("),
                         Text(side.word()),
@@ -468,10 +468,10 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
         }
         Call::StartOfMonth { value } => {
             let (before, after) = match engine {
-                Clickhouse => ("toStartOfMonth(", ")"),
+                ClickHouse => ("toStartOfMonth(", ")"),
                 // `DATE_FORMAT` gives a string.
                 MySql | MariaDb => ("CAST(DATE_FORMAT(", ", '%Y-%m-01') AS DATE)"),
-                Postgresql | Duckdb => ("CAST(date_trunc('month', ", ") AS DATE)"),
+                PostgreSql | DuckDb => ("CAST(date_trunc('month', ", ") AS DATE)"),
                 Sqlite => ("date(", ", 'start of month')"),
             };
             vec![Text(before), Argument(value), Text(after)]
@@ -483,37 +483,37 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
                 (MySql | MariaDb, Sunday1) => ("DAYOFWEEK(", ")"),
                 (MySql | MariaDb, Monday0) => ("WEEKDAY(", ")"),
                 (MySql | MariaDb, Monday1) => ("(WEEKDAY(", ") + 1)"),
-                (Postgresql, Sunday0) => ("CAST(EXTRACT(DOW FROM ", ") AS INTEGER)"),
-                (Postgresql, Sunday1) => ("(CAST(EXTRACT(DOW FROM ", ") AS INTEGER) + 1)"),
-                (Postgresql, Monday0) => ("(CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER) - 1)"),
-                (Postgresql, Monday1) => ("CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER)"),
+                (PostgreSql, Sunday0) => ("CAST(EXTRACT(DOW FROM ", ") AS INTEGER)"),
+                (PostgreSql, Sunday1) => ("(CAST(EXTRACT(DOW FROM ", ") AS INTEGER) + 1)"),
+                (PostgreSql, Monday0) => ("(CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER) - 1)"),
+                (PostgreSql, Monday1) => ("CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER)"),
                 (Sqlite, Sunday0) => ("CAST(strftime('%w', ", ") AS INTEGER)"),
                 (Sqlite, Sunday1) => ("(CAST(strftime('%w', ", ") AS INTEGER) + 1)"),
                 (Sqlite, Monday0) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7)"),
                 (Sqlite, Monday1) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7 + 1)"),
-                (Duckdb, Sunday0) => ("dayofweek(", ")"),
-                (Duckdb, Sunday1) => ("(dayofweek(", ") + 1)"),
-                (Duckdb, Monday0) => ("(isodow(", ") - 1)"),
-                (Duckdb, Monday1) => ("isodow(", ")"),
-                (Clickhouse, Sunday0) => ("toDayOfWeek(", ", 2)"),
-                (Clickhouse, Sunday1) => ("toDayOfWeek(", ", 3)"),
-                (Clickhouse, Monday0) => ("toDayOfWeek(", ", 1)"),
-                (Clickhouse, Monday1) => ("toDayOfWeek(", ")"),
+                (DuckDb, Sunday0) => ("dayofweek(", ")"),
+                (DuckDb, Sunday1) => ("(dayofweek(", ") + 1)"),
+                (DuckDb, Monday0) => ("(isodow(", ") - 1)"),
+                (DuckDb, Monday1) => ("isodow(", ")"),
+                (ClickHouse, Sunday0) => ("toDayOfWeek(", ", 2)"),
+                (ClickHouse, Sunday1) => ("toDayOfWeek(", ", 3)"),
+                (ClickHouse, Monday0) => ("toDayOfWeek(", ", 1)"),
+                (ClickHouse, Monday1) => ("toDayOfWeek(", ")"),
             };
             vec![exact(before), Argument(value), exact(after)]
         }
         Call::Digest { digest, value } => {
             let (before, after) = match (engine, digest) {
-                (Clickhouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
-                (Clickhouse, Digest::Sha1) => ("lower(hex(SHA1(", ")))"),
-                (Clickhouse, Digest::Sha256) => ("lower(hex(SHA256(", ")))"),
+                (ClickHouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
+                (ClickHouse, Digest::Sha1) => ("lower(hex(SHA1(", ")))"),
+                (ClickHouse, Digest::Sha256) => ("lower(hex(SHA256(", ")))"),
                 (_, Digest::Md5) => ("MD5(", ")"),
                 (_, Digest::Sha1) => ("SHA1(", ")"),
                 (MySql | MariaDb, Digest::Sha256) => ("SHA2(", ", 256)"),
-                (Postgresql, Digest::Sha256) => ("ENCODE(SHA256(CONVERT_TO(", ", 'UTF8')), 'hex')"),
+                (PostgreSql, Digest::Sha256) => ("ENCODE(SHA256(CONVERT_TO(", ", 'UTF8')), 'hex')"),
                 (_, Digest::Sha256) => ("SHA256(", ")"),
             };
-            if engine == Clickhouse {
+            if engine == ClickHouse {
                 vec![exact(before), Argument(value), exact(after)]
             } else {
                 vec![Text(before), Argument(value), Text(after)]
@@ -532,7 +532,7 @@ pub(crate) fn differences(
     let mut found = Vec::new();
     let mysql = source.is_mysql_family() != target.is_mysql_family();
     let mut count = |bytes: bool, function: &str| {
-        if bytes && target != Clickhouse {
+        if bytes && target != ClickHouse {
             found.push((
                 WarningKind::CountsBytes,
                 format!("{function} counts bytes in ClickHouse, and characters elsewhere"),
@@ -549,16 +549,16 @@ pub(crate) fn differences(
             count(bytes, "SUBSTRING");
             // What a start under 1 gives.
             let under = |engine| match engine {
-                MySql | MariaDb | Clickhouse => 0,
-                Postgresql => 1,
-                Sqlite | Duckdb => 2,
+                MySql | MariaDb | ClickHouse => 0,
+                PostgreSql => 1,
+                Sqlite | DuckDb => 2,
             };
             // What a length under 0 gives.
             let negative = |engine| match engine {
                 MySql | MariaDb => 0,
-                Postgresql => 1,
-                Sqlite | Duckdb => 2,
-                Clickhouse => 3,
+                PostgreSql => 1,
+                Sqlite | DuckDb => 2,
+                ClickHouse => 3,
             };
             let start = start.is_some_and(|start| number(start).is_none_or(|n| n == 0));
             let length = length.is_some_and(|length| number(length).is_none());
@@ -659,10 +659,10 @@ pub(crate) fn is_known(name: &str, dialect: Dialect) -> bool {
     let known = match dialect.engine() {
         MySql => tables::MYSQL,
         MariaDb => tables::MARIADB,
-        Postgresql => tables::POSTGRESQL,
+        PostgreSql => tables::POSTGRESQL,
         Sqlite => tables::SQLITE,
-        Duckdb => tables::DUCKDB,
-        Clickhouse => tables::CLICKHOUSE,
+        DuckDb => tables::DUCKDB,
+        ClickHouse => tables::CLICKHOUSE,
     };
     let capitals = name.to_ascii_uppercase();
     let start = known.partition_point(|one| one.name.to_ascii_uppercase() < capitals);

@@ -66,13 +66,13 @@ impl Parser<'_> {
         if self.is_symbol(n, "(") {
             return self.parenthesis_opens_query(n);
         }
-        let from_first = matches!(self.engine, Engine::Duckdb | Engine::Clickhouse);
+        let from_first = matches!(self.engine, Engine::DuckDb | Engine::ClickHouse);
         // `VALUES(a)` of `ON DUPLICATE KEY UPDATE` is a function, but no
         // expression starts where a query is asked for.
         self.is_any(n, &["SELECT", "WITH", "VALUES"])
             || from_first && self.is_word(n, "FROM")
-            || self.engine == Engine::Duckdb && self.is_any(n, PIVOTS)
-            || self.engine != Engine::Clickhouse
+            || self.engine == Engine::DuckDb && self.is_any(n, PIVOTS)
+            || self.engine != Engine::ClickHouse
                 && self.engine != Engine::Sqlite
                 && self.is_word(n, "TABLE")
                 && matches!(
@@ -170,7 +170,7 @@ impl Parser<'_> {
     /// `query |> WHERE a > 1 |> LIMIT 5` (ClickHouse): each step reads the
     /// rows of the query before it, as `SELECT ... FROM (query)` does.
     fn steps(&mut self, mut query: Query) -> Query {
-        while self.engine == Engine::Clickhouse && self.is_symbol(0, "|>") {
+        while self.engine == Engine::ClickHouse && self.is_symbol(0, "|>") {
             if !self.grow() {
                 break;
             }
@@ -306,7 +306,7 @@ impl Parser<'_> {
     fn cte(&mut self) -> Cte {
         let start = self.at;
         // ClickHouse: `WITH 1 AS x`, a value then its name.
-        if self.engine == Engine::Clickhouse && !self.names_cte() {
+        if self.engine == Engine::ClickHouse && !self.names_cte() {
             let expr = self.expression();
             self.expect("AS");
             let name = self.expect_ident();
@@ -326,7 +326,7 @@ impl Parser<'_> {
         };
         let mut extras = Vec::new();
         let key = self.at;
-        if self.engine == Engine::Duckdb && self.accept("USING KEY") {
+        if self.engine == Engine::DuckDb && self.accept("USING KEY") {
             extras.push(self.extra(key, "USING KEY", Self::expression_list));
         }
         self.expect("AS");
@@ -494,14 +494,14 @@ impl Parser<'_> {
             }
         } else if self.is_word(0, "WITH") {
             Body::Nested(Box::new(self.query()))
-        } else if self.engine == Engine::Duckdb && self.is_any(0, PIVOTS) {
+        } else if self.engine == Engine::DuckDb && self.is_any(0, PIVOTS) {
             Body::Select(Box::new(self.pivot()))
         } else {
             self.error(ErrorCode::ExpectedQuery);
             Body::Missing
         };
         let mut query = bare(body);
-        if self.engine == Engine::Clickhouse {
+        if self.engine == Engine::ClickHouse {
             self.query_end(&mut query);
         }
         query.span = self.span_from(start);
@@ -530,7 +530,7 @@ impl Parser<'_> {
         if self.accept("SELECT") {
             self.select_options(&mut select);
             // PostgreSQL takes a `SELECT` without columns.
-            let empty = self.engine == Engine::Postgresql
+            let empty = self.engine == Engine::PostgreSql
                 && (self.at_end() || self.is_symbol(0, ")") || self.is_any(0, CLAUSES));
             if !empty {
                 select.items = self.select_items();
@@ -589,7 +589,7 @@ impl Parser<'_> {
             {
                 select.distinct |= extra.name == "DISTINCTROW";
                 select.extras.push(extra);
-            } else if self.engine == Engine::Clickhouse
+            } else if self.engine == Engine::ClickHouse
                 && self.is_word(0, "TOP")
                 && (self.kind(1) == Some(TokenKind::Number) || self.is_symbol(1, "("))
             {
@@ -611,7 +611,7 @@ impl Parser<'_> {
         let mut items = vec![self.select_item()];
         while self.accept_symbol(",") {
             // A comma may end the list.
-            if matches!(self.engine, Engine::Duckdb | Engine::Clickhouse)
+            if matches!(self.engine, Engine::DuckDb | Engine::ClickHouse)
                 && (self.at_end()
                     || self.is_symbol(0, ")")
                     || self.is_any(0, CLAUSES) && !self.names_value())
@@ -626,7 +626,7 @@ impl Parser<'_> {
     fn select_item(&mut self) -> SelectItem {
         let start = self.at;
         // DuckDB: `total: a + b`.
-        if self.engine == Engine::Duckdb
+        if self.engine == Engine::DuckDb
             && matches!(self.kind(0), Some(TokenKind::Word | TokenKind::QuotedName))
             && self.is_symbol(1, ":")
         {
@@ -670,7 +670,7 @@ impl Parser<'_> {
                 "FORMAT", "SETTINGS", "PREWHERE", "QUALIFY", "OFFSET", "WINDOW",
             ],
         ) && !self.dialect.is_reserved(self.text(0))
-            && self.engine != Engine::Clickhouse
+            && self.engine != Engine::ClickHouse
             && (self.at + 1 >= self.tokens.len()
                 || self.is_symbol(1, ",")
                 || self.is_symbol(1, ")")
@@ -688,14 +688,14 @@ impl Parser<'_> {
             select.from = self.table_list();
             // DuckDB, ClickHouse: `FROM t SELECT a`.
             if select.items.is_empty()
-                && matches!(self.engine, Engine::Duckdb | Engine::Clickhouse)
+                && matches!(self.engine, Engine::DuckDb | Engine::ClickHouse)
                 && self.accept("SELECT")
             {
                 self.select_options(select);
                 select.items = self.select_items();
             }
         }
-        if self.engine == Engine::Clickhouse && self.accept("PREWHERE") {
+        if self.engine == Engine::ClickHouse && self.accept("PREWHERE") {
             select.prewhere = Some(self.expression());
         }
         if self.accept("WHERE") {
@@ -724,7 +724,7 @@ impl Parser<'_> {
             select.qualify = Some(self.expression());
         }
         let start = self.at;
-        if self.engine == Engine::Duckdb && self.accept("USING SAMPLE") {
+        if self.engine == Engine::DuckDb && self.accept("USING SAMPLE") {
             let extra = self.extra(start, "USING SAMPLE", Self::sample);
             select.extras.push(extra);
         }
@@ -807,7 +807,7 @@ impl Parser<'_> {
         let start = self.at;
         if self.accept("ORDER BY") {
             // `ORDER BY ALL` of DuckDB and ClickHouse reads as a column.
-            if self.is_word(0, "ALL") && matches!(self.engine, Engine::Duckdb | Engine::Clickhouse)
+            if self.is_word(0, "ALL") && matches!(self.engine, Engine::DuckDb | Engine::ClickHouse)
             {
                 self.pass(1);
                 let _ = self.accept("DESC") || self.accept("ASC");
@@ -818,7 +818,7 @@ impl Parser<'_> {
                 query.order_by = self.order_items();
             }
             let start = self.at;
-            if self.engine == Engine::Clickhouse && self.accept("INTERPOLATE") {
+            if self.engine == Engine::ClickHouse && self.accept("INTERPOLATE") {
                 let extra = self.extra(start, "INTERPOLATE", |parser| {
                     if parser.is_symbol(0, "(") {
                         parser.parenthesized(|parser| {
@@ -855,7 +855,7 @@ impl Parser<'_> {
     fn end_clause(&mut self) -> Option<Extra> {
         let start = self.at;
         let mysql = self.engine.is_mysql_family();
-        if (mysql || self.engine == Engine::Postgresql) && self.is_word(0, "FOR") {
+        if (mysql || self.engine == Engine::PostgreSql) && self.is_word(0, "FOR") {
             let name = self.accept_any(&[
                 "FOR UPDATE",
                 "FOR SHARE",
@@ -894,7 +894,7 @@ impl Parser<'_> {
             }
             return self.clause_into();
         }
-        if self.engine != Engine::Clickhouse {
+        if self.engine != Engine::ClickHouse {
             return None;
         }
         if self.accept("SETTINGS") {
@@ -928,7 +928,7 @@ impl Parser<'_> {
     /// Is the next word, which opens a clause elsewhere, a column or a
     /// function of ClickHouse: `SELECT a, offset FROM t`?
     fn names_value(&self) -> bool {
-        self.engine == Engine::Clickhouse
+        self.engine == Engine::ClickHouse
             && self.is_any(0, CLICKHOUSE_NAMES)
             && (self.at + 1 >= self.tokens.len()
                 || self.is_any(1, CLAUSES)
@@ -968,7 +968,7 @@ impl Parser<'_> {
                 if self.accept_symbol("%") || self.accept("PERCENT") {
                     limit.percent = true;
                 }
-                if self.engine != Engine::Postgresql && self.accept_symbol(",") {
+                if self.engine != Engine::PostgreSql && self.accept_symbol(",") {
                     limit.form = LimitForm::Comma;
                     limit.skip = Some(first);
                     limit.take = Some(self.expression());
@@ -999,7 +999,7 @@ impl Parser<'_> {
             limit.skip = Some(self.expression());
             let _ = self.accept("ROWS") || self.accept("ROW");
         }
-        if self.engine == Engine::Clickhouse && self.accept("BY") {
+        if self.engine == Engine::ClickHouse && self.accept("BY") {
             let mut exprs: Vec<Expr> = limit.take.into_iter().chain(limit.skip).collect();
             // `LIMIT 2 BY ALL`.
             if !self.accept("ALL") {
@@ -1065,7 +1065,7 @@ impl Parser<'_> {
     pub(super) fn table_list(&mut self) -> Vec<Table> {
         let mut tables = vec![self.table()];
         while self.accept_symbol(",") {
-            if self.engine == Engine::Duckdb && (self.at_end() || self.is_any(0, CLAUSES)) {
+            if self.engine == Engine::DuckDb && (self.at_end() || self.is_any(0, CLAUSES)) {
                 break;
             }
             tables.push(self.table());

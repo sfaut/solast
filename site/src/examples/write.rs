@@ -6,7 +6,7 @@ fn main() {
         Dialect::latest(Engine::MySql),
     );
     let written = script.write_for(
-        Dialect::latest(Engine::Postgresql),
+        Dialect::latest(Engine::PostgreSql),
         WriteOptions::default(),
     );
     assert_eq!(

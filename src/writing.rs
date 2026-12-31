@@ -22,7 +22,7 @@ use crate::tree::{
     UnaryOperator,
 };
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 
 /// How a text is written for a dialect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -452,7 +452,7 @@ impl<'a> Writer<'a> {
         let first = ident.value.chars().next().unwrap_or('a');
         let odd = first.is_ascii_digit()
             || first == '$'
-            || self.target.engine() == Clickhouse && !ident.value.is_ascii();
+            || self.target.engine() == ClickHouse && !ident.value.is_ascii();
         if is_string || !ident.quoted && (odd || self.target.is_reserved(&ident.value)) {
             let quoted = self.target.quote_name(&ident.value);
             self.edit.replace(ident.span, quoted);
@@ -497,10 +497,10 @@ impl<'a> Writer<'a> {
 
     fn limit(&mut self, limit: &Limit) {
         let engine = self.target.engine();
-        let comma = !matches!(engine, Postgresql | Duckdb);
+        let comma = !matches!(engine, PostgreSql | DuckDb);
         // `FETCH` and `LIMIT ALL` are in the standard, or close to it.
-        let fetch = matches!(engine, MariaDb | Postgresql | Clickhouse);
-        let all = matches!(engine, Postgresql | Duckdb);
+        let fetch = matches!(engine, MariaDb | PostgreSql | ClickHouse);
+        let all = matches!(engine, PostgreSql | DuckDb);
         let text = |expr: &Expr| expr.span.of(self.script.text()).to_string();
         let written = match (limit.form, &limit.skip, &limit.take) {
             (LimitForm::Comma, Some(skip), Some(take)) if !comma => {
@@ -578,7 +578,7 @@ impl<'a> Writer<'a> {
                 // ClickHouse takes `x -> x` without parentheses as a first
                 // argument only.
                 let opening = match self.target.engine() {
-                    Duckdb => format!("lambda {names}: "),
+                    DuckDb => format!("lambda {names}: "),
                     _ => format!("({names}) -> "),
                 };
                 self.edit
@@ -791,18 +791,18 @@ impl<'a> Writer<'a> {
             B::NullSafeEqual => Some(match target {
                 MySql | MariaDb => "<=>",
                 Sqlite => "IS",
-                Postgresql | Duckdb | Clickhouse => "IS NOT DISTINCT FROM",
+                PostgreSql | DuckDb | ClickHouse => "IS NOT DISTINCT FROM",
             }),
             B::NullSafeNotEqual => match target {
                 MySql | MariaDb => None,
                 Sqlite => Some("IS NOT"),
-                Postgresql | Duckdb | Clickhouse => Some("IS DISTINCT FROM"),
+                PostgreSql | DuckDb | ClickHouse => Some("IS DISTINCT FROM"),
             },
-            B::IntegerDivide if mysql || target == Clickhouse => Some("DIV"),
-            B::IntegerDivide => (target == Duckdb).then_some("//"),
-            B::Power => matches!(target, Postgresql | Duckdb).then_some("^"),
+            B::IntegerDivide if mysql || target == ClickHouse => Some("DIV"),
+            B::IntegerDivide => (target == DuckDb).then_some("//"),
+            B::Power => matches!(target, PostgreSql | DuckDb).then_some("^"),
             B::BitXor if mysql => Some("^"),
-            B::BitXor => (target == Postgresql).then_some("#"),
+            B::BitXor => (target == PostgreSql).then_some("#"),
             // Not the same rules from one engine to another.
             B::JsonGet | B::JsonGetText | B::Assign | B::Matches | B::Other => {
                 if !self.same_family() {
@@ -872,12 +872,12 @@ impl<'a> Writer<'a> {
         match form {
             CastForm::Cast => {}
             CastForm::TryCast => {
-                if target != Duckdb {
+                if target != DuckDb {
                     self.refuse(expr.span);
                 }
             }
             CastForm::Colons => {
-                if !matches!(target, Postgresql | Duckdb | Clickhouse) {
+                if !matches!(target, PostgreSql | DuckDb | ClickHouse) {
                     self.edit.insert(expr.span.start, "CAST(");
                     self.edit
                         .replace(Span::new(operand.span.end, data_type.start), " AS ");
@@ -904,11 +904,11 @@ impl<'a> Writer<'a> {
             StringKind::Single | StringKind::National => {
                 !value.contains('\\')
                     && !span.of(self.script.text()).contains('\\')
-                    && (kind == StringKind::Single || engine != Sqlite && engine != Clickhouse)
+                    && (kind == StringKind::Single || engine != Sqlite && engine != ClickHouse)
             }
             StringKind::Double => target.lexical_rules().double_quoted_strings,
-            StringKind::Dollar => matches!(engine, Postgresql | Duckdb | Clickhouse),
-            StringKind::Escape => matches!(engine, Postgresql | Duckdb),
+            StringKind::Dollar => matches!(engine, PostgreSql | DuckDb | ClickHouse),
+            StringKind::Escape => matches!(engine, PostgreSql | DuckDb),
             // Bytes here, a string or bits there.
             StringKind::Hex | StringKind::Bit | StringKind::Unicode => {
                 if !self.same_family() {

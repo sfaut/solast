@@ -227,7 +227,7 @@ impl Body {
     fn new(engine: Engine) -> Self {
         match engine {
             Engine::Sqlite => Self::Trigger(Trigger::Start),
-            Engine::Postgresql => Self::Routine(Routine::default()),
+            Engine::PostgreSql => Self::Routine(Routine::default()),
             _ => Self::None,
         }
     }

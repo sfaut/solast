@@ -38,7 +38,7 @@ impl Parser<'_> {
         }
         if self.accept("UPDATE") {
             // `UPDATE EXTENSIONS` of DuckDB is a command.
-            if self.engine == Engine::Duckdb
+            if self.engine == Engine::DuckDb
                 && self.is_word(0, "EXTENSIONS")
                 && !self.is_word(1, "SET")
             {
@@ -92,7 +92,7 @@ impl Parser<'_> {
             extras.extend(self.extra_words(&[words]));
         }
         let start = self.at;
-        if self.engine == Engine::Clickhouse && self.accept("SETTINGS") {
+        if self.engine == Engine::ClickHouse && self.accept("SETTINGS") {
             let settings = self.extra(start, "SETTINGS", |parser| parser.list(Self::expression));
             extras.push(settings);
         }
@@ -127,8 +127,8 @@ impl Parser<'_> {
     fn write_option(&mut self) -> Option<Extra> {
         match self.engine {
             Engine::MySql | Engine::MariaDb => self.extra_words(PRIORITIES),
-            Engine::Sqlite | Engine::Duckdb => self.extra_words(OR_ACTIONS),
-            Engine::Postgresql | Engine::Clickhouse => None,
+            Engine::Sqlite | Engine::DuckDb => self.extra_words(OR_ACTIONS),
+            Engine::PostgreSql | Engine::ClickHouse => None,
         }
     }
 
@@ -136,7 +136,7 @@ impl Parser<'_> {
     fn insert_table(&mut self) -> Table {
         let start = self.at;
         let mut extras = Vec::new();
-        if self.engine == Engine::Clickhouse {
+        if self.engine == Engine::ClickHouse {
             // `INSERT INTO TABLE FUNCTION f(...)`, unless the table is named
             // so.
             let named = self.is_symbol(1, "(") && self.is_word(0, "FUNCTION")
@@ -198,7 +198,7 @@ impl Parser<'_> {
 
     /// `ON CLUSTER c`, `PARTITION BY a`, `IN PARTITION 1` (ClickHouse).
     fn write_place(&mut self, extras: &mut Vec<Extra>) {
-        if self.engine != Engine::Clickhouse {
+        if self.engine != Engine::ClickHouse {
             return;
         }
         for name in ["ON CLUSTER", "PARTITION BY", "IN PARTITION"] {
@@ -264,7 +264,7 @@ impl Parser<'_> {
                 extras: Vec::new(),
             }));
         }
-        if self.engine == Engine::Clickhouse {
+        if self.engine == Engine::ClickHouse {
             if self.accept("FROM INFILE") {
                 return Source::External(self.extra(start, "FROM INFILE", |parser| {
                     let file = vec![parser.expression_from(POSTFIX)];
@@ -293,7 +293,7 @@ impl Parser<'_> {
         let start = self.at;
         let mut query = self.query();
         // ClickHouse takes the rows without commas.
-        if self.engine == Engine::Clickhouse
+        if self.engine == Engine::ClickHouse
             && let Body::Values { rows, .. } = &mut query.body
         {
             while self.is_symbol(0, "(") {
@@ -347,7 +347,7 @@ impl Parser<'_> {
     pub(super) fn index_column(&mut self) -> Expr {
         let expr = self.expression();
         // `text_pattern_ops`, a class of operators of PostgreSQL.
-        if self.engine == Engine::Postgresql && self.ident().is_some() {
+        if self.engine == Engine::PostgreSql && self.ident().is_some() {
             while self.is_symbol(0, ".") {
                 self.at += 2;
             }
@@ -368,7 +368,7 @@ impl Parser<'_> {
                 span: self.span_from(start),
                 kind: ExprKind::Row(columns),
             }
-        } else if self.engine == Engine::Clickhouse && self.is_symbol(1, "=") {
+        } else if self.engine == Engine::ClickHouse && self.is_symbol(1, "=") {
             // Before a `=`, any word names a column: `delete = 2`.
             let start = self.at;
             match self.any_ident() {
@@ -397,14 +397,14 @@ impl Parser<'_> {
     fn returning(&mut self) -> Vec<SelectItem> {
         let span = self.here();
         if self.engine == Engine::MySql
-            || self.engine == Engine::Clickhouse
+            || self.engine == Engine::ClickHouse
             || !self.accept("RETURNING")
         {
             return Vec::new();
         }
         self.uses(Feature::Returning, span);
         // `RETURNING WITH (OLD AS o, NEW AS n) ...` of PostgreSQL 18.
-        if self.engine == Engine::Postgresql && self.accept("WITH") {
+        if self.engine == Engine::PostgreSql && self.accept("WITH") {
             self.skip_parentheses();
         }
         self.select_items()
@@ -477,7 +477,7 @@ impl Parser<'_> {
     /// `WHERE a = 1`, `WHERE CURRENT OF c`.
     fn write_filter(&mut self, extras: &mut Vec<Extra>) -> Option<Expr> {
         let start = self.at;
-        if self.engine == Engine::Postgresql && self.accept("WHERE CURRENT OF") {
+        if self.engine == Engine::PostgreSql && self.accept("WHERE CURRENT OF") {
             let extra = self.extra(start, "WHERE CURRENT OF", |parser| {
                 parser.expect_ident();
                 Vec::new()
@@ -510,7 +510,7 @@ impl Parser<'_> {
             extras.push(extra);
         }
         let start = self.at;
-        if self.engine == Engine::Clickhouse && self.accept("SETTINGS") {
+        if self.engine == Engine::ClickHouse && self.accept("SETTINGS") {
             let extra = self.extra(start, "SETTINGS", |parser| parser.list(Self::expression));
             extras.push(extra);
         }
@@ -583,7 +583,7 @@ impl Parser<'_> {
         let source = self.table_primary();
         let condition = if self.accept("ON") {
             self.expression()
-        } else if self.engine == Engine::Duckdb && self.is_word(0, "USING") {
+        } else if self.engine == Engine::DuckDb && self.is_word(0, "USING") {
             let start = self.at;
             self.pass(1);
             let columns = self.expression_list();
@@ -635,7 +635,7 @@ impl Parser<'_> {
             self.merge_insert()
         } else if self.accept("DO NOTHING") {
             MergeAction::Nothing
-        } else if self.engine == Engine::Duckdb && self.accept("ERROR") {
+        } else if self.engine == Engine::DuckDb && self.accept("ERROR") {
             if matches!(self.kind(0), Some(TokenKind::String(_))) {
                 self.at += 1;
             }

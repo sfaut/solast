@@ -45,10 +45,10 @@ pub fn keywords(engine: Engine) -> &'static [Keyword] {
     match engine {
         Engine::MySql => tables::MYSQL,
         Engine::MariaDb => tables::MARIADB,
-        Engine::Postgresql => tables::POSTGRESQL,
+        Engine::PostgreSql => tables::POSTGRESQL,
         Engine::Sqlite => tables::SQLITE,
-        Engine::Duckdb => tables::DUCKDB,
-        Engine::Clickhouse => tables::CLICKHOUSE,
+        Engine::DuckDb => tables::DUCKDB,
+        Engine::ClickHouse => tables::CLICKHOUSE,
     }
 }
 

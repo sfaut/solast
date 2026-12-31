@@ -122,9 +122,9 @@ static CLICKHOUSE: LexicalRules = LexicalRules {
 pub(crate) fn rules(engine: Engine) -> &'static LexicalRules {
     match engine {
         Engine::MySql | Engine::MariaDb => &MYSQL,
-        Engine::Postgresql => &POSTGRESQL,
+        Engine::PostgreSql => &POSTGRESQL,
         Engine::Sqlite => &SQLITE,
-        Engine::Duckdb => &DUCKDB,
-        Engine::Clickhouse => &CLICKHOUSE,
+        Engine::DuckDb => &DUCKDB,
+        Engine::ClickHouse => &CLICKHOUSE,
     }
 }

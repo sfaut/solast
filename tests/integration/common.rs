@@ -14,11 +14,11 @@ pub(crate) const COMMANDS: [(Engine, &str); 13] = [
         include_str!("../fixtures/mariadb/commands.sql"),
     ),
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         include_str!("../fixtures/postgresql/commands.sql"),
     ),
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         include_str!("../fixtures/postgresql/corpus.sql"),
     ),
     (
@@ -26,11 +26,11 @@ pub(crate) const COMMANDS: [(Engine, &str); 13] = [
         include_str!("../fixtures/sqlite/commands.sql"),
     ),
     (
-        Engine::Duckdb,
+        Engine::DuckDb,
         include_str!("../fixtures/duckdb/commands.sql"),
     ),
     (
-        Engine::Clickhouse,
+        Engine::ClickHouse,
         include_str!("../fixtures/clickhouse/commands.sql"),
     ),
     (Engine::MySql, include_str!("../fixtures/mysql/forms.sql")),
@@ -39,13 +39,13 @@ pub(crate) const COMMANDS: [(Engine, &str); 13] = [
         include_str!("../fixtures/mariadb/forms.sql"),
     ),
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         include_str!("../fixtures/postgresql/forms.sql"),
     ),
     (Engine::Sqlite, include_str!("../fixtures/sqlite/forms.sql")),
-    (Engine::Duckdb, include_str!("../fixtures/duckdb/forms.sql")),
+    (Engine::DuckDb, include_str!("../fixtures/duckdb/forms.sql")),
     (
-        Engine::Clickhouse,
+        Engine::ClickHouse,
         include_str!("../fixtures/clickhouse/forms.sql"),
     ),
 ];

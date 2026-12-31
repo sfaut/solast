@@ -48,7 +48,7 @@ fn shows_the_tree_that_is_read() {
         .position(|(_, text)| text.starts_with("Statement {"))
         .expect("the tree of a query");
     let (_, sql) = blocks[shown - 1];
-    let script = Script::new(sql, Dialect::latest(Engine::Postgresql));
+    let script = Script::new(sql, Dialect::latest(Engine::PostgreSql));
     let tree = short(&format!("{:#?}", script.statements()[0].tree));
     assert_eq!(blocks[shown].1.trim_end(), tree, "expected:\n{tree}");
 }

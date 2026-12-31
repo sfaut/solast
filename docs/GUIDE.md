@@ -8,7 +8,7 @@ The [manual](https://sfaut.github.io/solast/) goes further, page by page. A lang
 use solast::{Dialect, Engine, Script};
 
 let text = "SELECT title FROM book WHERE year > 1950";
-let script = Script::new(text, Dialect::latest(Engine::Postgresql));
+let script = Script::new(text, Dialect::latest(Engine::PostgreSql));
 for statement in script.statements() {
     assert_eq!(statement.errors, []);
     println!("{:#?}", statement.tree);
@@ -17,7 +17,7 @@ for statement in script.statements() {
 
 ## Method
 
-1. Choose the `Engine`: `MySql`, `MariaDb`, `Postgresql`, `Sqlite`, `Duckdb`, `Clickhouse`. MySQL and MariaDB are two engines.
+1. Choose the `Engine`: `MySql`, `MariaDb`, `PostgreSql`, `Sqlite`, `DuckDb`, `ClickHouse`. MySQL and MariaDB are two engines.
 2. Give the version of the server when it is known, with `Dialect::parse(engine, "8.0.36")`; else take `Dialect::latest(engine)`.
 3. Make a `Script`, then call `statements()` once, and keep what it returns: the tree is borrowed from there.
 4. Look at `errors` before trusting the tree: reading never fails, and gives what it could read.
@@ -72,7 +72,7 @@ fn reads(statement: &Statement) -> bool {
 }
 
 fn accepts(text: &str) -> bool {
-    let script = Script::new(text, Dialect::latest(Engine::Postgresql));
+    let script = Script::new(text, Dialect::latest(Engine::PostgreSql));
     let statements = script.statements();
     statements
         .iter()

@@ -80,9 +80,9 @@ fn reads_the_numbers_of_each_engine() {
     assert_eq!(cut(Engine::MySql, "t.1a"), ["t", ".", "1a"]);
     assert_eq!(cut(Engine::MySql, "1e5a"), ["1e5a"]);
     // The element of a tuple, the bounds of a range.
-    assert_eq!(cut(Engine::Clickhouse, "t.1.2"), ["t", ".", "1", ".", "2"]);
+    assert_eq!(cut(Engine::ClickHouse, "t.1.2"), ["t", ".", "1", ".", "2"]);
     assert_eq!(cut(Engine::MariaDb, "1..10"), ["1", "..", "10"]);
-    assert_eq!(cut(Engine::Postgresql, "1_000"), ["1_000"]);
+    assert_eq!(cut(Engine::PostgreSql, "1_000"), ["1_000"]);
 }
 
 #[test]
@@ -93,14 +93,14 @@ fn reads_the_strings_of_each_engine() {
         (Engine::MySql, r#""it's""#, Double),
         (Engine::MySql, "N'a'", National),
         (Engine::MariaDb, "x'4A'", Hex),
-        (Engine::Postgresql, r"'a\'", Single),
-        (Engine::Postgresql, r"E'it\'s'", Escape),
-        (Engine::Postgresql, "$f$ it's $$ $f$", Dollar),
-        (Engine::Postgresql, "U&'d\\0061t'", Unicode),
-        (Engine::Postgresql, "B'01'", Bit),
-        (Engine::Duckdb, "$$a$$", Dollar),
+        (Engine::PostgreSql, r"'a\'", Single),
+        (Engine::PostgreSql, r"E'it\'s'", Escape),
+        (Engine::PostgreSql, "$f$ it's $$ $f$", Dollar),
+        (Engine::PostgreSql, "U&'d\\0061t'", Unicode),
+        (Engine::PostgreSql, "B'01'", Bit),
+        (Engine::DuckDb, "$$a$$", Dollar),
         (Engine::Sqlite, "x'4a'", Hex),
-        (Engine::Clickhouse, r"'a\'b'", Single),
+        (Engine::ClickHouse, r"'a\'b'", Single),
     ] {
         assert_eq!(
             tokens(engine, text),
@@ -121,15 +121,15 @@ fn reads_the_operators_of_each_engine() {
         (Engine::MySql, "a->>'$.b'", vec!["a", "->>", "'$.b'"]),
         (Engine::MySql, "5--2", vec!["5", "-", "-", "2"]),
         (Engine::MariaDb, "a->b", vec!["a", "-", ">", "b"]),
-        (Engine::Postgresql, "a::int", vec!["a", "::", "int"]),
-        (Engine::Postgresql, "a @> b", vec!["a", "@>", "b"]),
+        (Engine::PostgreSql, "a::int", vec!["a", "::", "int"]),
+        (Engine::PostgreSql, "a @> b", vec!["a", "@>", "b"]),
         // An operator ends with a sign only beside certain characters.
-        (Engine::Postgresql, "a=-1", vec!["a", "=", "-", "1"]),
-        (Engine::Postgresql, "a@-1", vec!["a", "@-", "1"]),
-        (Engine::Postgresql, "a*--b", vec!["a", "*"]),
-        (Engine::Duckdb, "a**b", vec!["a", "**", "b"]),
-        (Engine::Clickhouse, "x->x+1", vec!["x", "->", "x", "+", "1"]),
-        (Engine::Clickhouse, "a?b:c", vec!["a", "?", "b", ":", "c"]),
+        (Engine::PostgreSql, "a=-1", vec!["a", "=", "-", "1"]),
+        (Engine::PostgreSql, "a@-1", vec!["a", "@-", "1"]),
+        (Engine::PostgreSql, "a*--b", vec!["a", "*"]),
+        (Engine::DuckDb, "a**b", vec!["a", "**", "b"]),
+        (Engine::ClickHouse, "x->x+1", vec!["x", "->", "x", "+", "1"]),
+        (Engine::ClickHouse, "a?b:c", vec!["a", "?", "b", ":", "c"]),
     ] {
         assert_eq!(cut(engine, text), expected, "{engine}: {text}");
     }
@@ -142,8 +142,8 @@ fn reads_the_parameters_of_each_engine() {
         (Engine::MySql, "@'a b'"),
         (Engine::MySql, "@@global.sql_mode"),
         (Engine::MariaDb, "@`a`"),
-        (Engine::Postgresql, "$1"),
-        (Engine::Duckdb, "$name"),
+        (Engine::PostgreSql, "$1"),
+        (Engine::DuckDb, "$name"),
         (Engine::Sqlite, ":name"),
         (Engine::Sqlite, "?12"),
         (Engine::Sqlite, "@name"),
@@ -170,22 +170,22 @@ fn reads_as_code_the_comments_that_the_server_runs() {
     assert_eq!(words(Engine::MariaDb, "11.4.2", "/*!50000 a */"), 1);
     // A later server runs what the latest version known would not.
     assert_eq!(words(Engine::MySql, "27.1.0", "/*!270100 DROP */"), 1);
-    assert_eq!(words(Engine::Postgresql, "19", "/*! a */"), 0);
+    assert_eq!(words(Engine::PostgreSql, "19", "/*! a */"), 0);
 }
 
 #[test]
 fn tells_what_is_left_open() {
     for (engine, text, code) in [
         (Engine::MySql, "SELECT 'a", ErrorCode::UnclosedString),
-        (Engine::Postgresql, "SELECT $$a", ErrorCode::UnclosedString),
+        (Engine::PostgreSql, "SELECT $$a", ErrorCode::UnclosedString),
         (Engine::Sqlite, "SELECT [a", ErrorCode::UnclosedName),
         (
-            Engine::Duckdb,
+            Engine::DuckDb,
             "SELECT /* /* */",
             ErrorCode::UnclosedComment,
         ),
         (
-            Engine::Postgresql,
+            Engine::PostgreSql,
             "SELECT \u{1}",
             ErrorCode::UnknownCharacter,
         ),

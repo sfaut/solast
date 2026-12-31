@@ -22,13 +22,13 @@ pub enum Engine {
     /// MariaDB.
     MariaDb,
     /// PostgreSQL.
-    Postgresql,
+    PostgreSql,
     /// SQLite.
     Sqlite,
     /// DuckDB.
-    Duckdb,
+    DuckDb,
     /// ClickHouse.
-    Clickhouse,
+    ClickHouse,
 }
 
 impl Engine {
@@ -36,10 +36,10 @@ impl Engine {
     pub const ALL: [Self; 6] = [
         Self::MySql,
         Self::MariaDb,
-        Self::Postgresql,
+        Self::PostgreSql,
         Self::Sqlite,
-        Self::Duckdb,
-        Self::Clickhouse,
+        Self::DuckDb,
+        Self::ClickHouse,
     ];
 
     /// Oldest version supported.
@@ -47,10 +47,10 @@ impl Engine {
         Version(match self {
             Self::MySql => [8, 0, 0, 0],
             Self::MariaDb => [10, 5, 0, 0],
-            Self::Postgresql => [12, 0, 0, 0],
+            Self::PostgreSql => [12, 0, 0, 0],
             Self::Sqlite => [3, 26, 0, 0],
-            Self::Duckdb => [2, 0, 0, 0],
-            Self::Clickhouse => [25, 3, 0, 0],
+            Self::DuckDb => [2, 0, 0, 0],
+            Self::ClickHouse => [25, 3, 0, 0],
         })
     }
 
@@ -59,10 +59,10 @@ impl Engine {
         Version(match self {
             Self::MySql => [26, 10, 0, 0],
             Self::MariaDb => [13, 0, 2, 0],
-            Self::Postgresql => [19, 0, 0, 0],
+            Self::PostgreSql => [19, 0, 0, 0],
             Self::Sqlite => [3, 54, 1, 0],
-            Self::Duckdb => [2, 0, 1, 0],
-            Self::Clickhouse => [26, 12, 4, 14],
+            Self::DuckDb => [2, 0, 1, 0],
+            Self::ClickHouse => [26, 12, 4, 14],
         })
     }
 
@@ -74,7 +74,7 @@ impl Engine {
     /// Is it PostgreSQL or DuckDB, whose parser started from that of
     /// PostgreSQL?
     pub const fn is_postgresql_family(self) -> bool {
-        matches!(self, Self::Postgresql | Self::Duckdb)
+        matches!(self, Self::PostgreSql | Self::DuckDb)
     }
 }
 
@@ -83,10 +83,10 @@ impl fmt::Display for Engine {
         f.write_str(match self {
             Self::MySql => "MySQL",
             Self::MariaDb => "MariaDB",
-            Self::Postgresql => "PostgreSQL",
+            Self::PostgreSql => "PostgreSQL",
             Self::Sqlite => "SQLite",
-            Self::Duckdb => "DuckDB",
-            Self::Clickhouse => "ClickHouse",
+            Self::DuckDb => "DuckDB",
+            Self::ClickHouse => "ClickHouse",
         })
     }
 }
@@ -266,15 +266,15 @@ mod tests {
             old.warning().unwrap().to_string(),
             "MySQL 5.7.44 is not supported: it is read as 8.0"
         );
-        let new = Dialect::parse(Engine::Duckdb, "3.1.0").unwrap();
-        assert_eq!(new.version(), Engine::Duckdb.latest());
+        let new = Dialect::parse(Engine::DuckDb, "3.1.0").unwrap();
+        assert_eq!(new.version(), Engine::DuckDb.latest());
         assert!(new.warning().is_some());
         for text in ["8.0.0", "8.4.3", "26.10.0"] {
             let dialect = Dialect::parse(Engine::MySql, text).unwrap();
             assert_eq!(dialect.warning(), None, "{text}");
         }
         // A later build of the latest version is no unknown version.
-        let build = Dialect::parse(Engine::Clickhouse, "26.12.5.1").unwrap();
+        let build = Dialect::parse(Engine::ClickHouse, "26.12.5.1").unwrap();
         assert_eq!(build.warning(), None);
         assert!(Dialect::parse(Engine::MySql, "abc").is_err());
     }

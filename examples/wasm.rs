@@ -26,7 +26,7 @@ pub extern "C" fn translate() -> usize {
     TEXT.with_borrow_mut(|text| {
         let query = String::from_utf8_lossy(text);
         let written = Script::new(&query, Dialect::latest(Engine::MySql))
-            .write_for(Dialect::latest(Engine::Postgresql), WriteOptions::default())
+            .write_for(Dialect::latest(Engine::PostgreSql), WriteOptions::default())
             .map_or_else(|_| String::new(), |written| written.text);
         *text = written.into_bytes();
         text.len()

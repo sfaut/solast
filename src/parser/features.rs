@@ -70,7 +70,7 @@ use Feature as F;
 const FEATURES: &[(Engine, Feature, &str, Bounds)] = &[
     // https://www.postgresql.org/docs/release/15.0/
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         F::Merge,
         "MERGE",
         Bounds::since(15, 0, 0),
@@ -90,7 +90,7 @@ const FEATURES: &[(Engine, Feature, &str, Bounds)] = &[
         Bounds::since(8, 4, 0),
     ),
     // https://clickhouse.com/docs/whats-new/changelog (release 26.8)
-    (Engine::Clickhouse, F::Pipe, "|>", Bounds::since(26, 8, 0)),
+    (Engine::ClickHouse, F::Pipe, "|>", Bounds::since(26, 8, 0)),
     (Engine::MySql, F::Window, "OVER", Bounds::since(8, 0, 2)),
     (
         Engine::MySql,
@@ -161,14 +161,14 @@ const FEATURES: &[(Engine, Feature, &str, Bounds)] = &[
     ),
     // https://www.postgresql.org/docs/release/13.0/
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         F::WithTies,
         "WITH TIES",
         Bounds::since(13, 0, 0),
     ),
     // https://www.postgresql.org/docs/release/17.0/
     (
-        Engine::Postgresql,
+        Engine::PostgreSql,
         F::JsonTable,
         "JSON_TABLE",
         Bounds::since(17, 0, 0),

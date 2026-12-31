@@ -3,7 +3,7 @@ use solast::{Dialect, Engine, Script, WarningKind, WriteOptions};
 fn main() {
     let script = Script::new(
         "SELECT title FROM book FINAL",
-        Dialect::latest(Engine::Clickhouse),
+        Dialect::latest(Engine::ClickHouse),
     );
     let refused = script
         .write_for(Dialect::latest(Engine::MySql), WriteOptions::default())

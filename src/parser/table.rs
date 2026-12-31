@@ -241,7 +241,7 @@ impl Parser<'_> {
             self.list(Self::expect_ident)
         };
         // PostgreSQL names the columns joined: `USING (a) AS j`.
-        if self.engine == Engine::Postgresql && self.accept("AS") {
+        if self.engine == Engine::PostgreSql && self.accept("AS") {
             self.expect_ident();
         }
         Some(JoinConstraint::Using(names))
@@ -271,7 +271,7 @@ impl Parser<'_> {
         }
         // DuckDB: `b: book`.
         let mut alias = None;
-        if self.engine == Engine::Duckdb
+        if self.engine == Engine::DuckDb
             && matches!(self.kind(0), Some(TokenKind::Word | TokenKind::QuotedName))
             && self.is_symbol(1, ":")
         {
@@ -302,7 +302,7 @@ impl Parser<'_> {
             return self.table_parenthesis(lateral);
         }
         let start = self.at;
-        if self.engine == Engine::Duckdb && matches!(self.kind(0), Some(TokenKind::String(_))) {
+        if self.engine == Engine::DuckDb && matches!(self.kind(0), Some(TokenKind::String(_))) {
             let file = self.string_value(0);
             self.pass(1);
             return TableKind::File(file);
@@ -319,17 +319,17 @@ impl Parser<'_> {
             return TableKind::Functions(functions);
         }
         // DuckDB: a `VALUES` without parentheses.
-        if self.engine == Engine::Duckdb && self.is_word(0, "VALUES") {
+        if self.engine == Engine::DuckDb && self.is_word(0, "VALUES") {
             return TableKind::Query {
                 lateral,
                 query: Box::new(self.query()),
             };
         }
         // A parameter that names a table: `{t:Identifier}` (ClickHouse).
-        if self.engine == Engine::Clickhouse && self.is_symbol(0, "{") {
+        if self.engine == Engine::ClickHouse && self.is_symbol(0, "{") {
             return TableKind::Functions(vec![self.operand()]);
         }
-        if self.engine == Engine::Postgresql && self.is_word(0, "ONLY") {
+        if self.engine == Engine::PostgreSql && self.is_word(0, "ONLY") {
             self.pass(1);
             extras.push(self.extra(start, "ONLY", |_| Vec::new()));
             if self.accept_symbol("(") {
@@ -373,7 +373,7 @@ impl Parser<'_> {
     /// `(SELECT ...)`, `(a JOIN b)`, `(a, b)`.
     fn table_parenthesis(&mut self, lateral: bool) -> TableKind {
         // `(DESCRIBE t)`, `(EXPLAIN SELECT 1)`: the rows of a command.
-        if matches!(self.engine, Engine::Duckdb | Engine::Clickhouse)
+        if matches!(self.engine, Engine::DuckDb | Engine::ClickHouse)
             && self.is_any(1, &["DESCRIBE", "DESC", "SHOW", "SUMMARIZE", "EXPLAIN"])
             && !self.is_any(2, &["AS", "JOIN"])
             && matches!(self.kind(2), Some(TokenKind::Word | TokenKind::QuotedName))
@@ -431,8 +431,8 @@ impl Parser<'_> {
             }
             let known = self.is_any(0, NOT_AN_ALIAS)
                 || self.engine.is_mysql_family() && self.is_word(0, "USE")
-                || self.engine == Engine::Clickhouse && self.is_any(0, CLICKHOUSE_WORDS)
-                || self.engine == Engine::Duckdb && self.is_any(0, DUCKDB_WORDS)
+                || self.engine == Engine::ClickHouse && self.is_any(0, CLICKHOUSE_WORDS)
+                || self.engine == Engine::DuckDb && self.is_any(0, DUCKDB_WORDS)
                 || self.engine == Engine::Sqlite && self.is_word(0, "INDEXED");
             if known {
                 return None;
@@ -502,7 +502,7 @@ impl Parser<'_> {
                     }));
                 }
             }
-            Engine::Postgresql => {
+            Engine::PostgreSql => {
                 if before && self.accept_symbol("*") {
                     return Some(self.extra(start, "*", |_| Vec::new()));
                 }
@@ -528,7 +528,7 @@ impl Parser<'_> {
                 }
                 return self.extra_words(&["NOT INDEXED"]);
             }
-            Engine::Duckdb => {
+            Engine::DuckDb => {
                 if let Some(extra) = self.extra_words(&["WITH ORDINALITY"]) {
                     return Some(extra);
                 }
@@ -551,7 +551,7 @@ impl Parser<'_> {
                     }));
                 }
             }
-            Engine::Clickhouse => {
+            Engine::ClickHouse => {
                 if let Some(extra) = self.extra_words(&["FINAL"]) {
                     return Some(extra);
                 }

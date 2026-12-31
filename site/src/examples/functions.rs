@@ -5,7 +5,7 @@ fn main() {
         "SELECT SUBSTR(title, 3), TRIM('xy' FROM title) FROM book",
         Dialect::latest(Engine::MySql),
     );
-    let target = Dialect::latest(Engine::Postgresql);
+    let target = Dialect::latest(Engine::PostgreSql);
     let options = WriteOptions {
         verbose: false,
         ..WriteOptions::default()
