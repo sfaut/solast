@@ -424,7 +424,7 @@ let script = Script::new("SELECT * FROM book PROCEDURE ANALYSE()", Dialect::late
 assert!(script.write_for(postgresql).is_err());
 ```
 
-The spelling changes: quotes, operators, casts, limits. The names of the functions and of the types stay as they are.
+The spelling changes: quotes, operators, casts, limits, words between arguments (`SUBSTRING(a FROM 3)`). The names of the functions and of the types stay as they are.
 
 ## Use in WebAssembly
 

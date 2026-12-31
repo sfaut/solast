@@ -2,6 +2,7 @@
 //! spelling. Two texts with the same outline say the same thing in the forms
 //! of the same tree, in two dialects or not.
 
+use crate::forms::{argument_words, is_substring_by_words};
 use crate::token::Span;
 use crate::tree::{
     Body, Expr, ExprKind, Extra, InList, LimitForm, Literal, Name, Node, OrderItem, Query, Select,
@@ -278,11 +279,14 @@ fn expr_line(expr: &Expr) -> Option<String> {
                 None => String::new(),
             };
             let arguments = function.arguments.as_ref().map(|arguments| {
-                let words: Vec<&str> = arguments
-                    .list
-                    .iter()
-                    .map(|argument| argument.word.as_str())
-                    .collect();
+                let mut words = argument_words(function);
+                if is_substring_by_words(function) {
+                    // `SUBSTRING(a FROM 3)` is `SUBSTRING(a, 3)`.
+                    words.fill("");
+                } else if function.name.is("TRIM") && words == ["", "FROM"] {
+                    // `TRIM('x' FROM a)` is `TRIM(BOTH 'x' FROM a)`.
+                    words[0] = "BOTH";
+                }
                 format!(
                     "({} {}; {}; {})",
                     arguments.distinct,

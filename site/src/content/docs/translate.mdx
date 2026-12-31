@@ -6,7 +6,7 @@ description: Write a query for another engine, or know what it does not have.
 import Example from '../../components/Example.astro'
 import Written from '../../components/Written.astro'
 
-`write_for` gives the text for another dialect: the quotes, the operators, the casts and the limits take the spelling of the target.
+`write_for` gives the text for another dialect: the quotes, the operators, the casts, the limits and the words between arguments (`SUBSTRING(a FROM 3)`) take the spelling of the target.
 
 <Example file="write.rs" mark={['write_for']} />
 
