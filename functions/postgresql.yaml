@@ -1,0 +1,938 @@
+# Functions of PostgreSQL, read from `pg_proc`, without those that serve the
+# types, the operators and the indexes, and the names of the grammar asked one
+# by one.
+#
+# Versions tried: 12.0, 13.23, 14.25, 15.20, 18.7, 19.0.
+#
+# `since` is the first version tried that has the function, and `until` the
+# first one that no longer has it. The format is that of keywords/.
+
+functions:
+  - abbrev
+  - abs
+  - aclcontains
+  - acldefault
+  - aclexplode
+  - aclinsert
+  - aclremove
+  - acos
+  - acosd
+  - acosh
+  - age
+  - amvalidate
+  - { name: any_value, since: '18.7' }
+  - area
+  - array_agg
+  - array_append
+  - array_cat
+  - array_dims
+  - array_fill
+  - array_larger
+  - array_length
+  - array_lower
+  - array_ndims
+  - array_position
+  - array_positions
+  - array_prepend
+  - array_remove
+  - array_replace
+  - { name: array_reverse, since: '18.7' }
+  - { name: array_sample, since: '18.7' }
+  - { name: array_shuffle, since: '18.7' }
+  - array_smaller
+  - { name: array_sort, since: '18.7' }
+  - array_to_json
+  - array_to_string
+  - array_to_tsvector
+  - array_upper
+  - ascii
+  - asin
+  - asind
+  - asinh
+  - atan
+  - atan2
+  - atan2d
+  - atand
+  - atanh
+  - avg
+  - bit
+  - bit_and
+  - { name: bit_count, since: '14.25' }
+  - bit_length
+  - bit_or
+  - { name: bit_xor, since: '14.25' }
+  - bool
+  - bool_and
+  - bool_or
+  - bound_box
+  - box
+  - bpchar
+  - bpchar_larger
+  - bpchar_smaller
+  - brin_desummarize_range
+  - brin_summarize_new_values
+  - brin_summarize_range
+  - broadcast
+  - { name: btequalimage, since: '13.23' }
+  - btrim
+  - { name: btvarstrequalimage, since: '13.23' }
+  - { name: bytea, since: '18.7' }
+  - { name: bytea_larger, since: '18.7' }
+  - { name: bytea_smaller, since: '18.7' }
+  - cardinality
+  - { name: casefold, since: '18.7' }
+  - cashlarger
+  - cashsmaller
+  - cash_words
+  - cast
+  - cbrt
+  - ceil
+  - ceiling
+  - center
+  - char
+  - character_length
+  - char_length
+  - chr
+  - cidr
+  - circle
+  - clock_timestamp
+  - { name: close_lb, until: '15.20' }
+  - { name: close_sl, until: '15.20' }
+  - coalesce
+  - col_description
+  - concat
+  - concat_ws
+  - convert
+  - convert_from
+  - convert_to
+  - corr
+  - cos
+  - cosd
+  - cosh
+  - cot
+  - cotd
+  - count
+  - covar_pop
+  - covar_samp
+  - { name: crc32, since: '18.7' }
+  - { name: crc32c, since: '18.7' }
+  - cube
+  - cume_dist
+  - current_database
+  - current_query
+  - current_schema
+  - current_schemas
+  - current_setting
+  - current_time
+  - current_timestamp
+  - current_user
+  - { name: currtid, until: '14.25' }
+  - currtid2
+  - currval
+  - cursor_to_xml
+  - cursor_to_xmlschema
+  - database_to_xml
+  - database_to_xmlschema
+  - database_to_xml_and_xmlschema
+  - date
+  - { name: datemultirange, since: '14.25' }
+  - daterange
+  - daterange_canonical
+  - daterange_subdiff
+  - { name: date_add, since: '18.7' }
+  - { name: date_bin, since: '14.25' }
+  - date_larger
+  - date_part
+  - date_smaller
+  - { name: date_subtract, since: '18.7' }
+  - date_trunc
+  - decode
+  - degrees
+  - dense_rank
+  - dexp
+  - diagonal
+  - diameter
+  - { name: dist_bl, since: '13.23', until: '15.20' }
+  - { name: dist_lb, until: '15.20' }
+  - div
+  - dlog1
+  - dlog10
+  - dround
+  - dtrunc
+  - encode
+  - enum_first
+  - enum_larger
+  - enum_last
+  - enum_range
+  - enum_smaller
+  - { name: erf, since: '18.7' }
+  - { name: erfc, since: '18.7' }
+  - { name: error_on_null, since: '19.0' }
+  - every
+  - exp
+  - extract
+  - factorial
+  - family
+  - first_value
+  - float4
+  - float4larger
+  - float4smaller
+  - float8
+  - float8larger
+  - float8smaller
+  - floor
+  - fmgr_c_validator
+  - fmgr_internal_validator
+  - fmgr_sql_validator
+  - format
+  - format_type
+  - { name: gamma, since: '18.7' }
+  - { name: gcd, since: '13.23' }
+  - generate_series
+  - generate_subscripts
+  - { name: gen_random_uuid, since: '13.23' }
+  - getdatabaseencoding
+  - getpgusername
+  - get_bit
+  - get_byte
+  - get_current_ts_config
+  - gin_clean_pending_list
+  - greatest
+  - grouping
+  - { name: hash_multirange, since: '14.25' }
+  - { name: hash_multirange_extended, since: '14.25' }
+  - hash_range
+  - hash_range_extended
+  - has_any_column_privilege
+  - has_column_privilege
+  - has_database_privilege
+  - has_foreign_data_wrapper_privilege
+  - has_function_privilege
+  - has_language_privilege
+  - { name: has_largeobject_privilege, since: '18.7' }
+  - { name: has_parameter_privilege, since: '15.20' }
+  - has_schema_privilege
+  - has_sequence_privilege
+  - has_server_privilege
+  - has_tablespace_privilege
+  - has_table_privilege
+  - has_type_privilege
+  - height
+  - host
+  - hostmask
+  - { name: icu_unicode_version, since: '18.7' }
+  - inet_client_addr
+  - inet_client_port
+  - inet_merge
+  - inet_same_family
+  - inet_server_addr
+  - inet_server_port
+  - initcap
+  - int2
+  - int2larger
+  - int2smaller
+  - int4
+  - int4inc
+  - int4larger
+  - { name: int4multirange, since: '14.25' }
+  - int4range
+  - int4range_canonical
+  - int4range_subdiff
+  - int4smaller
+  - int8
+  - int8dec
+  - int8dec_any
+  - int8inc
+  - int8inc_any
+  - int8larger
+  - { name: int8multirange, since: '14.25' }
+  - int8range
+  - int8range_canonical
+  - int8range_subdiff
+  - int8smaller
+  - interval
+  - { name: interval_accum, until: '18.7' }
+  - { name: interval_accum_inv, until: '18.7' }
+  - { name: interval_combine, until: '18.7' }
+  - interval_larger
+  - interval_smaller
+  - in_range
+  - isclosed
+  - isempty
+  - isfinite
+  - ishorizontal
+  - isopen
+  - isparallel
+  - isperp
+  - isvertical
+  - { name: is_normalized, since: '13.23' }
+  - { name: json, since: '18.7' }
+  - jsonb_agg
+  - { name: jsonb_agg_strict, since: '18.7' }
+  - jsonb_array_elements
+  - jsonb_array_elements_text
+  - jsonb_array_length
+  - jsonb_build_array
+  - jsonb_build_object
+  - jsonb_each
+  - jsonb_each_text
+  - jsonb_extract_path
+  - jsonb_extract_path_text
+  - jsonb_insert
+  - jsonb_object
+  - jsonb_object_agg
+  - { name: jsonb_object_agg_strict, since: '18.7' }
+  - { name: jsonb_object_agg_unique, since: '18.7' }
+  - { name: jsonb_object_agg_unique_strict, since: '18.7' }
+  - jsonb_object_keys
+  - jsonb_path_exists
+  - { name: jsonb_path_exists_tz, since: '13.23' }
+  - jsonb_path_match
+  - { name: jsonb_path_match_tz, since: '13.23' }
+  - jsonb_path_query
+  - jsonb_path_query_array
+  - { name: jsonb_path_query_array_tz, since: '13.23' }
+  - jsonb_path_query_first
+  - { name: jsonb_path_query_first_tz, since: '13.23' }
+  - { name: jsonb_path_query_tz, since: '13.23' }
+  - jsonb_populate_record
+  - jsonb_populate_recordset
+  - { name: jsonb_populate_record_valid, since: '18.7' }
+  - jsonb_pretty
+  - jsonb_set
+  - { name: jsonb_set_lax, since: '13.23' }
+  - jsonb_strip_nulls
+  - jsonb_to_record
+  - jsonb_to_recordset
+  - jsonb_to_tsvector
+  - jsonb_typeof
+  - json_agg
+  - { name: json_agg_strict, since: '18.7' }
+  - { name: json_array, since: '18.7' }
+  - { name: json_arrayagg, since: '18.7' }
+  - json_array_elements
+  - json_array_elements_text
+  - json_array_length
+  - json_build_array
+  - json_build_object
+  - json_each
+  - json_each_text
+  - { name: json_exists, since: '18.7' }
+  - json_extract_path
+  - json_extract_path_text
+  - json_object
+  - json_object_agg
+  - { name: json_object_agg_strict, since: '18.7' }
+  - { name: json_object_agg_unique, since: '18.7' }
+  - { name: json_object_agg_unique_strict, since: '18.7' }
+  - json_object_keys
+  - json_populate_record
+  - json_populate_recordset
+  - { name: json_query, since: '18.7' }
+  - { name: json_scalar, since: '18.7' }
+  - { name: json_serialize, since: '18.7' }
+  - json_strip_nulls
+  - json_to_record
+  - json_to_recordset
+  - json_to_tsvector
+  - json_typeof
+  - { name: json_value, since: '18.7' }
+  - justify_days
+  - justify_hours
+  - justify_interval
+  - lag
+  - lastval
+  - last_value
+  - { name: lcm, since: '13.23' }
+  - lead
+  - least
+  - left
+  - length
+  - { name: lgamma, since: '18.7' }
+  - like
+  - like_escape
+  - line
+  - ln
+  - localtime
+  - localtimestamp
+  - log
+  - log10
+  - loread
+  - lower
+  - lower_inc
+  - lower_inf
+  - lowrite
+  - lo_close
+  - lo_creat
+  - lo_create
+  - lo_export
+  - lo_from_bytea
+  - lo_get
+  - lo_import
+  - lo_lseek
+  - lo_lseek64
+  - lo_open
+  - lo_put
+  - lo_tell
+  - lo_tell64
+  - lo_truncate
+  - lo_truncate64
+  - lo_unlink
+  - lpad
+  - lseg
+  - ltrim
+  - macaddr
+  - macaddr8
+  - macaddr8_set7bit
+  - makeaclitem
+  - make_date
+  - make_interval
+  - make_time
+  - make_timestamp
+  - make_timestamptz
+  - masklen
+  - max
+  - md5
+  - { name: measures_fail, since: '13.23', until: '19.0' }
+  - min
+  - { name: min_scale, since: '13.23' }
+  - mod
+  - mode
+  - money
+  - { name: multirange, since: '14.25' }
+  - { name: multirange_intersect_agg_transfn, since: '14.25' }
+  - { name: multirange_minus_multi, since: '19.0' }
+  - mxid_age
+  - name
+  - nameconcatoid
+  - netmask
+  - network
+  - network_larger
+  - network_smaller
+  - nextval
+  - { name: normalize, since: '13.23' }
+  - notlike
+  - now
+  - npoints
+  - nth_value
+  - ntile
+  - nullif
+  - numeric
+  - numeric_div_trunc
+  - numeric_exp
+  - { name: numeric_fac, until: '14.25' }
+  - numeric_inc
+  - numeric_larger
+  - numeric_ln
+  - numeric_log
+  - numeric_smaller
+  - numeric_sqrt
+  - { name: nummultirange, since: '14.25' }
+  - numnode
+  - numrange
+  - numrange_subdiff
+  - num_nonnulls
+  - num_nulls
+  - obj_description
+  - octet_length
+  - oid
+  - { name: oid8, since: '19.0' }
+  - { name: oid8larger, since: '19.0' }
+  - { name: oid8smaller, since: '19.0' }
+  - oidlarger
+  - oidsmaller
+  - oidvectortypes
+  - overlaps
+  - overlay
+  - parse_ident
+  - path
+  - { name: path_center, until: '15.20' }
+  - pclose
+  - percentile_cont
+  - percentile_disc
+  - percent_rank
+  - pg_advisory_lock
+  - pg_advisory_lock_shared
+  - pg_advisory_unlock
+  - pg_advisory_unlock_all
+  - pg_advisory_unlock_shared
+  - pg_advisory_xact_lock
+  - pg_advisory_xact_lock_shared
+  - pg_available_extensions
+  - pg_available_extension_versions
+  - { name: pg_available_wal_summaries, since: '18.7' }
+  - pg_backend_pid
+  - { name: pg_backup_start, since: '15.20' }
+  - { name: pg_backup_start_time, until: '15.20' }
+  - { name: pg_backup_stop, since: '15.20' }
+  - { name: pg_basetype, since: '18.7' }
+  - pg_blocking_pids
+  - pg_cancel_backend
+  - pg_char_to_encoding
+  - { name: pg_clear_attribute_stats, since: '18.7' }
+  - { name: pg_clear_extended_stats, since: '19.0' }
+  - { name: pg_clear_relation_stats, since: '18.7' }
+  - pg_client_encoding
+  - pg_collation_actual_version
+  - pg_collation_for
+  - pg_collation_is_visible
+  - { name: pg_column_compression, since: '14.25' }
+  - pg_column_is_updatable
+  - pg_column_size
+  - { name: pg_column_toast_chunk_id, since: '18.7' }
+  - pg_config
+  - pg_conf_load_time
+  - pg_control_checkpoint
+  - pg_control_init
+  - pg_control_recovery
+  - pg_control_system
+  - pg_conversion_is_visible
+  - pg_copy_logical_replication_slot
+  - pg_copy_physical_replication_slot
+  - pg_create_logical_replication_slot
+  - pg_create_physical_replication_slot
+  - pg_create_restore_point
+  - pg_current_logfile
+  - { name: pg_current_snapshot, since: '13.23' }
+  - pg_current_wal_flush_lsn
+  - pg_current_wal_insert_lsn
+  - pg_current_wal_lsn
+  - { name: pg_current_xact_id, since: '13.23' }
+  - { name: pg_current_xact_id_if_assigned, since: '13.23' }
+  - pg_cursor
+  - { name: pg_database_collation_actual_version, since: '15.20' }
+  - pg_database_size
+  - pg_describe_object
+  - pg_drop_replication_slot
+  - pg_encoding_max_length
+  - pg_encoding_to_char
+  - pg_event_trigger_ddl_commands
+  - pg_event_trigger_dropped_objects
+  - pg_event_trigger_table_rewrite_oid
+  - pg_event_trigger_table_rewrite_reason
+  - pg_export_snapshot
+  - pg_extension_config_dump
+  - pg_extension_update_paths
+  - pg_filenode_relation
+  - pg_function_is_visible
+  - { name: pg_get_acl, since: '18.7' }
+  - { name: pg_get_aios, since: '18.7' }
+  - { name: pg_get_backend_memory_contexts, since: '14.25' }
+  - { name: pg_get_catalog_foreign_keys, since: '14.25' }
+  - pg_get_constraintdef
+  - { name: pg_get_dsm_registry_allocations, since: '19.0' }
+  - pg_get_expr
+  - pg_get_functiondef
+  - pg_get_function_arguments
+  - pg_get_function_arg_default
+  - pg_get_function_identity_arguments
+  - pg_get_function_result
+  - { name: pg_get_function_sqlbody, since: '14.25' }
+  - pg_get_indexdef
+  - pg_get_keywords
+  - { name: pg_get_loaded_modules, since: '18.7' }
+  - pg_get_multixact_members
+  - { name: pg_get_multixact_stats, since: '19.0' }
+  - pg_get_object_address
+  - pg_get_partition_constraintdef
+  - pg_get_partkeydef
+  - { name: pg_get_publication_sequences, since: '19.0' }
+  - pg_get_publication_tables
+  - pg_get_replication_slots
+  - pg_get_replica_identity_index
+  - pg_get_ruledef
+  - { name: pg_get_sequence_data, since: '18.7' }
+  - pg_get_serial_sequence
+  - { name: pg_get_shmem_allocations, since: '13.23' }
+  - { name: pg_get_shmem_allocations_numa, since: '18.7' }
+  - pg_get_statisticsobjdef
+  - { name: pg_get_statisticsobjdef_columns, since: '14.25' }
+  - { name: pg_get_statisticsobjdef_expressions, since: '14.25' }
+  - pg_get_triggerdef
+  - pg_get_userbyid
+  - pg_get_viewdef
+  - { name: pg_get_wait_events, since: '18.7' }
+  - { name: pg_get_wal_replay_pause_state, since: '14.25' }
+  - { name: pg_get_wal_resource_managers, since: '15.20' }
+  - { name: pg_get_wal_summarizer_state, since: '18.7' }
+  - pg_has_role
+  - pg_hba_file_rules
+  - pg_identify_object
+  - pg_identify_object_as_address
+  - { name: pg_ident_file_mappings, since: '15.20' }
+  - pg_import_system_collations
+  - pg_indexam_has_property
+  - pg_indexam_progress_phasename
+  - pg_indexes_size
+  - pg_index_column_has_property
+  - pg_index_has_property
+  - { name: pg_input_error_info, since: '18.7' }
+  - { name: pg_input_is_valid, since: '18.7' }
+  - pg_isolation_test_session_is_blocked
+  - { name: pg_is_in_backup, until: '15.20' }
+  - pg_is_in_recovery
+  - pg_is_other_temp_schema
+  - pg_is_wal_replay_paused
+  - pg_jit_available
+  - pg_last_committed_xact
+  - pg_last_wal_receive_lsn
+  - pg_last_wal_replay_lsn
+  - pg_last_xact_replay_timestamp
+  - pg_listening_channels
+  - pg_lock_status
+  - pg_logical_emit_message
+  - pg_logical_slot_get_binary_changes
+  - pg_logical_slot_get_changes
+  - pg_logical_slot_peek_binary_changes
+  - pg_logical_slot_peek_changes
+  - { name: pg_log_backend_memory_contexts, since: '14.25' }
+  - { name: pg_log_standby_snapshot, since: '18.7' }
+  - { name: pg_lsn, since: '14.25' }
+  - { name: pg_lsn_larger, since: '13.23' }
+  - { name: pg_lsn_smaller, since: '13.23' }
+  - pg_ls_archive_statusdir
+  - pg_ls_dir
+  - pg_ls_logdir
+  - { name: pg_ls_logicalmapdir, since: '15.20' }
+  - { name: pg_ls_logicalsnapdir, since: '15.20' }
+  - { name: pg_ls_replslotdir, since: '15.20' }
+  - { name: pg_ls_summariesdir, since: '18.7' }
+  - pg_ls_tmpdir
+  - pg_ls_waldir
+  - pg_mcv_list_items
+  - pg_my_temp_schema
+  - pg_nextoid
+  - pg_notification_queue_usage
+  - pg_notify
+  - { name: pg_numa_available, since: '18.7' }
+  - pg_opclass_is_visible
+  - pg_operator_is_visible
+  - pg_opfamily_is_visible
+  - pg_options_to_table
+  - pg_partition_ancestors
+  - pg_partition_root
+  - pg_partition_tree
+  - pg_postmaster_start_time
+  - pg_prepared_statement
+  - pg_prepared_xact
+  - pg_promote
+  - pg_read_binary_file
+  - pg_read_file
+  - { name: pg_read_file_old, until: '18.7' }
+  - pg_relation_filenode
+  - pg_relation_filepath
+  - pg_relation_is_publishable
+  - pg_relation_is_updatable
+  - pg_relation_size
+  - pg_reload_conf
+  - pg_replication_origin_advance
+  - pg_replication_origin_create
+  - pg_replication_origin_drop
+  - pg_replication_origin_oid
+  - pg_replication_origin_progress
+  - pg_replication_origin_session_is_setup
+  - pg_replication_origin_session_progress
+  - pg_replication_origin_session_reset
+  - pg_replication_origin_session_setup
+  - pg_replication_origin_xact_reset
+  - pg_replication_origin_xact_setup
+  - pg_replication_slot_advance
+  - { name: pg_restore_attribute_stats, since: '18.7' }
+  - { name: pg_restore_extended_stats, since: '19.0' }
+  - { name: pg_restore_relation_stats, since: '18.7' }
+  - pg_rotate_logfile
+  - { name: pg_rotate_logfile_old, until: '18.7' }
+  - pg_safe_snapshot_blocking_pids
+  - pg_sequence_last_value
+  - pg_sequence_parameters
+  - { name: pg_settings_get_flags, since: '15.20' }
+  - pg_show_all_file_settings
+  - pg_show_all_settings
+  - pg_show_replication_origin_status
+  - pg_size_bytes
+  - pg_size_pretty
+  - pg_sleep
+  - pg_sleep_for
+  - pg_sleep_until
+  - { name: pg_snapshot_xip, since: '13.23' }
+  - { name: pg_snapshot_xmax, since: '13.23' }
+  - { name: pg_snapshot_xmin, since: '13.23' }
+  - { name: pg_split_walfile_name, since: '18.7' }
+  - { name: pg_start_backup, until: '15.20' }
+  - pg_statistics_obj_is_visible
+  - pg_stat_clear_snapshot
+  - pg_stat_file
+  - { name: pg_stat_force_next_flush, since: '15.20' }
+  - { name: pg_stat_have_stats, since: '15.20' }
+  - pg_stat_reset
+  - { name: pg_stat_reset_backend_stats, since: '18.7' }
+  - { name: pg_stat_reset_replication_slot, since: '14.25' }
+  - pg_stat_reset_shared
+  - pg_stat_reset_single_function_counters
+  - pg_stat_reset_single_table_counters
+  - { name: pg_stat_reset_slru, since: '13.23' }
+  - { name: pg_stat_reset_subscription_stats, since: '15.20' }
+  - { name: pg_stop_backup, until: '15.20' }
+  - { name: pg_stop_making_pinned_objects, since: '15.20' }
+  - pg_switch_wal
+  - { name: pg_sync_replication_slots, since: '18.7' }
+  - pg_tablespace_databases
+  - pg_tablespace_location
+  - pg_tablespace_size
+  - pg_table_is_visible
+  - pg_table_size
+  - pg_terminate_backend
+  - { name: pg_timezone_abbrevs, until: '18.7' }
+  - { name: pg_timezone_abbrevs_abbrevs, since: '18.7' }
+  - { name: pg_timezone_abbrevs_zone, since: '18.7' }
+  - pg_timezone_names
+  - pg_total_relation_size
+  - pg_trigger_depth
+  - pg_try_advisory_lock
+  - pg_try_advisory_lock_shared
+  - pg_try_advisory_xact_lock
+  - pg_try_advisory_xact_lock_shared
+  - pg_ts_config_is_visible
+  - pg_ts_dict_is_visible
+  - pg_ts_parser_is_visible
+  - pg_ts_template_is_visible
+  - pg_typeof
+  - pg_type_is_visible
+  - { name: pg_visible_in_snapshot, since: '13.23' }
+  - pg_walfile_name
+  - pg_walfile_name_offset
+  - pg_wal_lsn_diff
+  - pg_wal_replay_pause
+  - pg_wal_replay_resume
+  - { name: pg_wal_summary_contents, since: '18.7' }
+  - pg_xact_commit_timestamp
+  - { name: pg_xact_commit_timestamp_origin, since: '14.25' }
+  - { name: pg_xact_status, since: '13.23' }
+  - phraseto_tsquery
+  - pi
+  - plainto_tsquery
+  - plpgsql_call_handler
+  - plpgsql_validator
+  - point
+  - polygon
+  - popen
+  - position
+  - postgresql_fdw_validator
+  - pow
+  - power
+  - querytree
+  - query_to_xml
+  - query_to_xmlschema
+  - query_to_xml_and_xmlschema
+  - quote_ident
+  - quote_literal
+  - quote_nullable
+  - radians
+  - radius
+  - random
+  - { name: random_normal, since: '18.7' }
+  - { name: range_agg, since: '14.25' }
+  - { name: range_intersect_agg, since: '14.25' }
+  - { name: range_intersect_agg_transfn, since: '14.25' }
+  - range_merge
+  - { name: range_minus_multi, since: '19.0' }
+  - rank
+  - { name: record_larger, since: '18.7' }
+  - { name: record_smaller, since: '18.7' }
+  - regclass
+  - { name: regexp_count, since: '15.20' }
+  - { name: regexp_instr, since: '15.20' }
+  - { name: regexp_like, since: '15.20' }
+  - regexp_match
+  - regexp_matches
+  - regexp_replace
+  - regexp_split_to_array
+  - regexp_split_to_table
+  - { name: regexp_substr, since: '15.20' }
+  - regr_avgx
+  - regr_avgy
+  - regr_count
+  - regr_intercept
+  - regr_r2
+  - regr_slope
+  - regr_sxx
+  - regr_sxy
+  - regr_syy
+  - repeat
+  - replace
+  - reverse
+  - right
+  - rollup
+  - round
+  - row
+  - row_number
+  - row_security_active
+  - row_to_json
+  - rpad
+  - rtrim
+  - satisfies_hash_partition
+  - scale
+  - schema_to_xml
+  - schema_to_xmlschema
+  - schema_to_xml_and_xmlschema
+  - session_user
+  - setseed
+  - setval
+  - setweight
+  - set_bit
+  - set_byte
+  - set_config
+  - set_masklen
+  - sha224
+  - sha256
+  - sha384
+  - sha512
+  - shobj_description
+  - sign
+  - similar_escape
+  - { name: similar_to_escape, since: '13.23' }
+  - sin
+  - sind
+  - sinh
+  - slope
+  - split_part
+  - sqrt
+  - starts_with
+  - statement_timestamp
+  - stddev
+  - stddev_pop
+  - stddev_samp
+  - string_agg
+  - string_to_array
+  - { name: string_to_table, since: '14.25' }
+  - strip
+  - strpos
+  - substr
+  - substring
+  - sum
+  - { name: system_user, since: '18.7' }
+  - table_to_xml
+  - table_to_xmlschema
+  - table_to_xml_and_xmlschema
+  - tan
+  - tand
+  - tanh
+  - text
+  - textlen
+  - text_larger
+  - text_smaller
+  - tidlarger
+  - tidsmaller
+  - { name: tid_block, since: '19.0' }
+  - { name: tid_offset, since: '19.0' }
+  - time
+  - timeofday
+  - timestamp
+  - timestamptz
+  - timestamptz_larger
+  - timestamptz_smaller
+  - timestamp_larger
+  - timestamp_smaller
+  - timetz
+  - timetz_larger
+  - timetz_smaller
+  - timezone
+  - time_larger
+  - time_smaller
+  - to_ascii
+  - { name: to_bin, since: '18.7' }
+  - to_char
+  - to_date
+  - to_hex
+  - to_json
+  - to_jsonb
+  - to_number
+  - { name: to_oct, since: '18.7' }
+  - to_regclass
+  - { name: to_regcollation, since: '13.23' }
+  - { name: to_regdatabase, since: '19.0' }
+  - to_regnamespace
+  - to_regoper
+  - to_regoperator
+  - to_regproc
+  - to_regprocedure
+  - to_regrole
+  - to_regtype
+  - { name: to_regtypemod, since: '18.7' }
+  - to_timestamp
+  - to_tsquery
+  - to_tsvector
+  - transaction_timestamp
+  - translate
+  - trim
+  - { name: trim_array, since: '14.25' }
+  - { name: trim_scale, since: '13.23' }
+  - trunc
+  - { name: tsmultirange, since: '14.25' }
+  - tsquery_phrase
+  - tsrange
+  - tsrange_subdiff
+  - { name: tstzmultirange, since: '14.25' }
+  - tstzrange
+  - tstzrange_subdiff
+  - tsvector_to_array
+  - ts_debug
+  - ts_delete
+  - ts_filter
+  - ts_headline
+  - ts_lexize
+  - ts_parse
+  - ts_rank
+  - ts_rank_cd
+  - ts_rewrite
+  - ts_stat
+  - ts_token_type
+  - txid_current
+  - txid_current_if_assigned
+  - txid_current_snapshot
+  - txid_snapshot_xip
+  - txid_snapshot_xmax
+  - txid_snapshot_xmin
+  - txid_status
+  - txid_visible_in_snapshot
+  - { name: unicode_assigned, since: '18.7' }
+  - { name: unicode_version, since: '18.7' }
+  - { name: unistr, since: '14.25' }
+  - unnest
+  - upper
+  - upper_inc
+  - upper_inf
+  - { name: uuid, since: '19.0' }
+  - { name: uuidv4, since: '18.7' }
+  - { name: uuidv7, since: '18.7' }
+  - { name: uuid_extract_timestamp, since: '18.7' }
+  - { name: uuid_extract_version, since: '18.7' }
+  - varbit
+  - varchar
+  - variance
+  - var_pop
+  - var_samp
+  - version
+  - websearch_to_tsquery
+  - width
+  - width_bucket
+  - { name: xid, since: '13.23' }
+  - { name: xid8_larger, since: '15.20' }
+  - { name: xid8_smaller, since: '15.20' }
+  - xml
+  - xmlagg
+  - xmlcomment
+  - xmlconcat
+  - xmlelement
+  - xmlexists
+  - xmlforest
+  - xmlparse
+  - xmlroot
+  - xmlserialize
+  - { name: xmltext, since: '18.7' }
+  - xmlvalidate
+  - xml_is_well_formed
+  - xml_is_well_formed_content
+  - xml_is_well_formed_document
+  - xpath
+  - xpath_exists

@@ -34,6 +34,7 @@ The same call does not always give the same value. What may differ is told, with
 - `SubstringBounds`: a start under 1 or a length under 0, or that the text does not tell.
 - `PositionCase`: `POSITION` follows the collation in MySQL and MariaDB, often in any case.
 - `CountsBytes`: ClickHouse counts bytes, where the others count characters.
+- `UnknownFunction`: Solast knows no function of this name in the target. It can be one of the first engine, or one that you created.
 
 ## What is refused
 
@@ -47,4 +48,4 @@ A form that the target does not have is an error, with its place. It is never dr
 
 ## What stays as it is
 
-The other functions and the types are not translated: `IFNULL` stays `IFNULL`. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.
+The other functions and the types are not translated: `IFNULL` stays `IFNULL`, with a warning where the target has no function of this name. A function that both engines have under one name is taken for the same one. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.

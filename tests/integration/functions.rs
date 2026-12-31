@@ -3,7 +3,7 @@
 use solast::{Dialect, Engine, Script, WarningKind, WriteOptions, Written};
 
 use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
-use WarningKind::{CountsBytes, PositionCase, SubstringBounds, TrimCharacters};
+use WarningKind::{CountsBytes, PositionCase, SubstringBounds, TrimCharacters, UnknownFunction};
 
 const DEFAULT: WriteOptions = WriteOptions {
     canonical: true,
@@ -283,6 +283,59 @@ fn warns_of_another_value() {
             ..DEFAULT
         };
         assert_eq!(write(from, to, call, strict).is_err(), !expected.is_empty());
+    }
+}
+
+#[test]
+fn tells_a_function_that_the_target_may_not_have() {
+    for (from, to, call, known) in [
+        (Clickhouse, MySql, "cityHash64(a)", false),
+        (MySql, Postgresql, "my_function(a)", false),
+        (MySql, Postgresql, "IFNULL(a, b)", false),
+        (MySql, Sqlite, "IFNULL(a, b)", true),
+        // Words of the grammars, in no list of a server.
+        (MySql, Postgresql, "COALESCE(a, b), CURRENT_DATE", true),
+        (Postgresql, Duckdb, "EXTRACT(YEAR FROM a), count(*)", true),
+        (MySql, Clickhouse, "UPPER(a), CONCAT(a, b)", true),
+        // The case counts there.
+        (Duckdb, Clickhouse, "tostring(a)", false),
+        // Its own engine: nothing to tell.
+        (MySql, MySql, "my_function(a)", true),
+    ] {
+        let warnings = write(from, to, call, DEFAULT).unwrap().warnings;
+        let expected: &[WarningKind] = if known { &[] } else { &[UnknownFunction] };
+        let kinds: Vec<WarningKind> = warnings.iter().map(|warning| warning.kind).collect();
+        assert_eq!(kinds, expected, "{call} for {to}");
+    }
+}
+
+#[test]
+fn knows_the_common_functions_everywhere() {
+    for name in [
+        "abs",
+        "avg",
+        "coalesce",
+        "concat",
+        "count",
+        "lag",
+        "lower",
+        "max",
+        "min",
+        "nullif",
+        "rank",
+        "replace",
+        "round",
+        "row_number",
+        "sum",
+        "upper",
+    ] {
+        for to in Engine::ALL {
+            let from = if to == MySql { MariaDb } else { MySql };
+            let warnings = write(from, to, &format!("{name}(a)"), DEFAULT)
+                .unwrap()
+                .warnings;
+            assert_eq!(warnings, [], "{name} for {to}");
+        }
     }
 }
 

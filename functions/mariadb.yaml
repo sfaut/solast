@@ -1,0 +1,483 @@
+# Functions of MariaDB, asked name by name on the servers (`SELECT
+# name(...)`), which know a function or not; the names asked are those of the
+# help of MySQL and MariaDB, and those of the five other engines.
+#
+# Versions tried: 10.6.3, 10.11.2, 11.4.2, 11.8.9, 12.3.3, 13.0.2.
+#
+# `since` is the first version tried that has the function, and `until` the
+# first one that no longer has it. The format is that of keywords/.
+
+functions:
+  - abs
+  - acos
+  - adddate
+  - addtime
+  - add_months
+  - aes_decrypt
+  - aes_encrypt
+  - area
+  - asbinary
+  - ascii
+  - asin
+  - astext
+  - aswkb
+  - aswkt
+  - atan
+  - atan2
+  - avg
+  - benchmark
+  - bin
+  - binary
+  - binlog_gtid_pos
+  - bit_and
+  - bit_count
+  - bit_length
+  - bit_or
+  - bit_xor
+  - boundary
+  - buffer
+  - cast
+  - ceil
+  - ceiling
+  - centroid
+  - char
+  - character_length
+  - charset
+  - char_length
+  - chr
+  - coalesce
+  - coercibility
+  - collation
+  - column_add
+  - column_check
+  - column_create
+  - column_delete
+  - column_exists
+  - column_json
+  - column_list
+  - compress
+  - concat
+  - concat_ws
+  - connection_id
+  - contains
+  - conv
+  - convert
+  - convert_tz
+  - convexhull
+  - cos
+  - cot
+  - count
+  - crc32
+  - { name: crc32c, since: '10.11.2' }
+  - crosses
+  - cume_dist
+  - curdate
+  - current_date
+  - current_role
+  - current_time
+  - current_timestamp
+  - current_user
+  - curtime
+  - database
+  - date
+  - datediff
+  - date_add
+  - date_format
+  - date_sub
+  - day
+  - dayname
+  - dayofmonth
+  - dayofweek
+  - dayofyear
+  - decode
+  - decode_histogram
+  - degrees
+  - dense_rank
+  - { name: des_decrypt, until: '13.0.2' }
+  - { name: des_encrypt, until: '13.0.2' }
+  - dimension
+  - disjoint
+  - elt
+  - encode
+  - encrypt
+  - endpoint
+  - envelope
+  - equals
+  - exp
+  - export_set
+  - exteriorring
+  - extract
+  - extractvalue
+  - field
+  - find_in_set
+  - first_value
+  - floor
+  - format
+  - { name: format_bytes, since: '11.8.9' }
+  - { name: format_pico_time, since: '11.4.2' }
+  - found_rows
+  - from_base64
+  - from_days
+  - from_unixtime
+  - geomcollfromtext
+  - geomcollfromwkb
+  - geometrycollectionfromtext
+  - geometrycollectionfromwkb
+  - geometryfromtext
+  - geometryfromwkb
+  - geometryn
+  - geometrytype
+  - geomfromtext
+  - geomfromwkb
+  - get_format
+  - get_lock
+  - glength
+  - greatest
+  - group_concat
+  - hex
+  - hour
+  - if
+  - ifnull
+  - inet6_aton
+  - inet6_ntoa
+  - inet_aton
+  - inet_ntoa
+  - insert
+  - instr
+  - interiorringn
+  - intersects
+  - interval
+  - isclosed
+  - isempty
+  - isnull
+  - isring
+  - issimple
+  - is_free_lock
+  - is_ipv4
+  - is_ipv4_compat
+  - is_ipv4_mapped
+  - is_ipv6
+  - is_used_lock
+  - json_array
+  - json_arrayagg
+  - json_array_append
+  - json_array_insert
+  - { name: json_array_intersect, since: '11.4.2' }
+  - json_compact
+  - json_contains
+  - json_contains_path
+  - json_depth
+  - json_detailed
+  - { name: json_equals, since: '10.11.2' }
+  - json_exists
+  - json_extract
+  - json_insert
+  - json_keys
+  - { name: json_key_value, since: '11.4.2' }
+  - json_length
+  - json_loose
+  - json_merge
+  - json_merge_patch
+  - json_merge_preserve
+  - { name: json_normalize, since: '10.11.2' }
+  - json_object
+  - json_objectagg
+  - { name: json_object_filter_keys, since: '11.4.2' }
+  - { name: json_object_to_array, since: '11.4.2' }
+  - { name: json_overlaps, since: '10.11.2' }
+  - { name: json_pretty, since: '10.11.2' }
+  - json_query
+  - json_quote
+  - json_remove
+  - json_replace
+  - { name: json_schema_valid, since: '11.4.2' }
+  - json_search
+  - json_set
+  - json_table
+  - json_type
+  - json_unquote
+  - json_valid
+  - json_value
+  - { name: kdf, since: '11.4.2' }
+  - lag
+  - last_day
+  - last_insert_id
+  - last_value
+  - lcase
+  - lead
+  - least
+  - left
+  - length
+  - lengthb
+  - linefromtext
+  - linefromwkb
+  - linestringfromtext
+  - linestringfromwkb
+  - ln
+  - load_file
+  - localtime
+  - localtimestamp
+  - locate
+  - log
+  - log10
+  - log2
+  - lower
+  - lpad
+  - ltrim
+  - makedate
+  - maketime
+  - make_set
+  - master_gtid_wait
+  - master_pos_wait
+  - match
+  - max
+  - mbrcontains
+  - { name: mbrcoveredby, since: '12.3.3' }
+  - mbrdisjoint
+  - mbrequal
+  - mbrequals
+  - mbrintersects
+  - mbroverlaps
+  - mbrtouches
+  - mbrwithin
+  - md5
+  - median
+  - microsecond
+  - mid
+  - min
+  - minute
+  - mlinefromtext
+  - mlinefromwkb
+  - mod
+  - month
+  - monthname
+  - { name: months_between, since: '12.3.3' }
+  - mpointfromtext
+  - mpointfromwkb
+  - mpolyfromtext
+  - mpolyfromwkb
+  - multilinestringfromtext
+  - multilinestringfromwkb
+  - multipointfromtext
+  - multipointfromwkb
+  - multipolygonfromtext
+  - multipolygonfromwkb
+  - name_const
+  - { name: natural_sort_key, since: '10.11.2' }
+  - now
+  - nth_value
+  - ntile
+  - nullif
+  - numgeometries
+  - numinteriorrings
+  - numpoints
+  - nvl
+  - nvl2
+  - oct
+  - octet_length
+  - old_password
+  - ord
+  - overlaps
+  - password
+  - percent_rank
+  - period_add
+  - period_diff
+  - pi
+  - pointfromtext
+  - pointfromwkb
+  - pointn
+  - pointonsurface
+  - polyfromtext
+  - polyfromwkb
+  - polygonfromtext
+  - polygonfromwkb
+  - position
+  - pow
+  - power
+  - quarter
+  - quote
+  - radians
+  - rand
+  - { name: random_bytes, since: '10.11.2' }
+  - rank
+  - regexp_instr
+  - regexp_replace
+  - regexp_substr
+  - release_all_locks
+  - release_lock
+  - repeat
+  - replace
+  - reverse
+  - right
+  - round
+  - row
+  - rownum
+  - row_count
+  - row_number
+  - rpad
+  - rtrim
+  - schema
+  - second
+  - sec_to_time
+  - session_user
+  - { name: sformat, since: '10.11.2' }
+  - sha
+  - sha1
+  - sha2
+  - sign
+  - sin
+  - sleep
+  - soundex
+  - space
+  - sqrt
+  - srid
+  - startpoint
+  - std
+  - stddev
+  - stddev_pop
+  - stddev_samp
+  - strcmp
+  - str_to_date
+  - st_area
+  - st_asbinary
+  - st_asgeojson
+  - st_astext
+  - st_aswkb
+  - st_aswkt
+  - st_boundary
+  - st_buffer
+  - st_centroid
+  - { name: st_collect, since: '12.3.3' }
+  - st_contains
+  - st_convexhull
+  - st_crosses
+  - st_difference
+  - st_dimension
+  - st_disjoint
+  - st_distance
+  - st_distance_sphere
+  - st_endpoint
+  - st_envelope
+  - st_equals
+  - st_exteriorring
+  - { name: st_geohash, since: '12.3.3' }
+  - st_geomcollfromtext
+  - st_geomcollfromwkb
+  - st_geometrycollectionfromtext
+  - st_geometrycollectionfromwkb
+  - st_geometryfromtext
+  - st_geometryfromwkb
+  - st_geometryn
+  - st_geometrytype
+  - st_geomfromgeojson
+  - st_geomfromtext
+  - st_geomfromwkb
+  - st_interiorringn
+  - st_intersection
+  - st_intersects
+  - st_isclosed
+  - st_isempty
+  - st_isring
+  - st_issimple
+  - { name: st_isvalid, since: '12.3.3' }
+  - { name: st_latfromgeohash, since: '12.3.3' }
+  - st_length
+  - st_linefromtext
+  - st_linefromwkb
+  - st_linestringfromtext
+  - st_linestringfromwkb
+  - { name: st_longfromgeohash, since: '12.3.3' }
+  - st_mlinefromtext
+  - st_mlinefromwkb
+  - st_mpointfromtext
+  - st_mpointfromwkb
+  - st_mpolyfromtext
+  - st_mpolyfromwkb
+  - st_numgeometries
+  - st_numinteriorrings
+  - st_numpoints
+  - st_overlaps
+  - { name: st_pointfromgeohash, since: '12.3.3' }
+  - st_pointfromtext
+  - st_pointfromwkb
+  - st_pointn
+  - st_pointonsurface
+  - st_polyfromtext
+  - st_polyfromwkb
+  - st_polygonfromtext
+  - st_polygonfromwkb
+  - st_relate
+  - { name: st_simplify, since: '12.3.3' }
+  - st_srid
+  - st_startpoint
+  - st_symdifference
+  - st_touches
+  - st_union
+  - { name: st_validate, since: '12.3.3' }
+  - st_within
+  - st_x
+  - st_y
+  - subdate
+  - substr
+  - substring
+  - substring_index
+  - subtime
+  - sum
+  - sysdate
+  - system_user
+  - sys_guid
+  - tan
+  - time
+  - timediff
+  - timestamp
+  - timestampadd
+  - timestampdiff
+  - time_format
+  - time_to_sec
+  - touches
+  - to_base64
+  - to_char
+  - { name: to_date, since: '12.3.3' }
+  - to_days
+  - { name: to_number, since: '12.3.3' }
+  - to_seconds
+  - trim
+  - { name: trunc, since: '12.3.3' }
+  - truncate
+  - ucase
+  - uncompress
+  - uncompressed_length
+  - unhex
+  - unix_timestamp
+  - updatexml
+  - upper
+  - user
+  - utc_date
+  - utc_time
+  - utc_timestamp
+  - uuid
+  - uuid_short
+  - { name: uuid_v4, since: '11.8.9' }
+  - { name: uuid_v7, since: '11.8.9' }
+  - values
+  - variance
+  - var_pop
+  - var_samp
+  - { name: vec_distance, since: '11.8.9' }
+  - { name: vec_distance_cosine, since: '11.8.9' }
+  - { name: vec_distance_euclidean, since: '11.8.9' }
+  - { name: vec_fromtext, since: '11.8.9' }
+  - { name: vec_totext, since: '11.8.9' }
+  - version
+  - week
+  - weekday
+  - weekofyear
+  - weight_string
+  - within
+  - wsrep_last_seen_gtid
+  - wsrep_last_written_gtid
+  - wsrep_sync_wait_upto_gtid
+  - x
+  - 'y'
+  - year
+  - yearweek

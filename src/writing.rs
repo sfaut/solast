@@ -97,6 +97,9 @@ pub enum WarningKind {
     PositionCase,
     /// `SUBSTRING`, `POSITION` and `TRIM` in bytes, in ClickHouse.
     CountsBytes,
+    /// A function that Solast does not know in the target: one of the source,
+    /// or one that somebody created.
+    UnknownFunction,
 }
 
 impl std::fmt::Display for Warning {
@@ -398,7 +401,10 @@ impl<'a> Writer<'a> {
                 self.refuse(span);
             }
             match node {
-                Node::Expr(expr) => self.expr(expr),
+                Node::Expr(expr) => {
+                    self.unknown_function(expr);
+                    self.expr(expr);
+                }
                 Node::Query(query) => self.query(query),
                 Node::Table(table) => self.table(table),
                 Node::Statement(_) => {}
@@ -609,6 +615,27 @@ impl<'a> Writer<'a> {
             });
         }
         true
+    }
+
+    /// Tells a function that the target may not have.
+    fn unknown_function(&mut self, expr: &Expr) {
+        let ExprKind::Function(function) = &expr.kind else {
+            return;
+        };
+        let name = &function.name.last().value;
+        // `CURRENT_DATE`, `GROUPING SETS (...)`: words of the grammar.
+        let grammar = function.arguments.is_none() || name.contains(' ');
+        if !grammar && !functions::is_known(name, self.target) {
+            self.warnings.push(Warning {
+                kind: WarningKind::UnknownFunction,
+                span: expr.span,
+                message: format!(
+                    "{} {} has no function `{name}` that Solast knows",
+                    self.target.engine(),
+                    self.target.version()
+                ),
+            });
+        }
     }
 
     /// The pieces of a call by the options; `None` to leave it as it is.

@@ -11,7 +11,7 @@ Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a mino
 ### ✨ New features
 
 - **Functions written for another engine**: `SUBSTRING`, `TRIM` and `POSITION`, under any of their names (`SUBSTR`, `MID`, `LTRIM`, `LOCATE`, `INSTR`...), take a canonical form, then the spelling of the target. `SUBSTR(a FROM 3)` becomes `SUBSTRING(a FROM 3)` for PostgreSQL, and `POSITION('x' IN a)` becomes `INSTR(a, 'x')` for SQLite. A function that the target does not have is written with those it has: `toStartOfMonth(a)` of ClickHouse becomes `CAST(DATE_FORMAT(a, '%Y-%m-01') AS DATE)` for MySQL.
-- **Warnings**: what may give another value in the target is told with its place, as `TRIM(BOTH 'xy' FROM a)`, which cuts the whole string in MySQL and each of its characters in PostgreSQL.
+- **Warnings**: what may give another value in the target is told with its place, as `TRIM(BOTH 'xy' FROM a)`, which cuts the whole string in MySQL and each of its characters in PostgreSQL. A function that the target does not have, as `cityHash64` for MySQL, is told too, where it was written without a word.
 - **Options of the writing**: `canonical` (`SUBSTR` becomes `SUBSTRING`), `verbose` (`FROM` and `FOR` rather than commas) and `strict` (a warning is an error). They count for the engine of the text too.
 
 ### 🐛 Fixes

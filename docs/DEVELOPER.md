@@ -14,6 +14,7 @@ How Solast is made, and how to change it. `README.md` is for who uses it.
 ```
 src/             the package
 keywords/        words of each engine, with their versions; build.rs makes Rust tables of them
+functions/       names of the functions of each engine, with their versions, asked to the servers
 examples/        tree (shows the tree of a text), write (writes it for another engine), wasm (module for a page, and its JavaScript)
 tests/fixtures/  reference texts: commands.sql (every command), forms.sql (forms inside the queries)
 tests/integration/
@@ -27,7 +28,7 @@ site/            the site
 - **The tree tells what is written, never what the server computes**: no type, no value, no conversion. The writing for another engine goes further for the functions of `functions.rs`: it knows their equals, and warns where the values may differ.
 - **Never a hidden doubt.** A statement not recognised is `Unknown`, never a read.
 - **An unsupported version is accepted**, and read with the rules of the nearest one. `Dialect::warning` says so.
-- **One fact, one place**: a word added by a version is a line of `keywords/`, a form a line of `parser/features.rs`, a command a line of `parser/commands.rs`.
+- **One fact, one place**: a word added by a version is a line of `keywords/`, a function a line of `functions/`, a form a line of `parser/features.rs`, a command a line of `parser/commands.rs`.
 - **Nothing is copied from a grammar under the GPL**, those of MySQL and MariaDB: the documentation and the servers are the sources.
 
 ## Adding a form
@@ -50,6 +51,8 @@ A server can read a text without running it: with a last `)` added, it reads the
 2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused.
 3. What differs goes to `differences`, with a `WarningKind`. What depends on a value that is not written in the text is told too.
 4. Add its lines to `tests/integration/functions.rs`.
+
+The other functions are written as they are, with a warning when the target has none of their name in `functions/<engine>.yaml`. The head of each file tells how its names were asked, and to which versions: a new version is asked the same way.
 
 ## Adding an engine
 

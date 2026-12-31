@@ -2,7 +2,8 @@
 //! canonical form, which carries the meaning, and `write` spells it for an
 //! engine. Adding a function is a variant of `Call`, its spellings in
 //! `read`, those of the engines in `write`, and in `differences` what the
-//! servers do not compute alike.
+//! servers do not compute alike. Of the others, the lists of
+//! `functions/<engine>.yaml` tell which engine has a function of their name.
 //!
 //! The values were compared on 2026-12-31 on MySQL 8.0.11 and 26.10.0,
 //! MariaDB 10.6.3 and 13.0.2, PostgreSQL 12.0 and 19.0, SQLite 3.50.4,
@@ -363,12 +364,12 @@ pub(crate) fn differences(
             if start && under(source) != under(target) {
                 found.push((
                     WarningKind::SubstringBounds,
-                    format!("a start under 1 is not read the same way in {source} and {target}"),
+                    format!("SUBSTRING does not read a start under 1 the same way in {source} and {target}"),
                 ));
             } else if length && negative(source) != negative(target) {
                 found.push((
                     WarningKind::SubstringBounds,
-                    format!("a length under 0 is not read the same way in {source} and {target}"),
+                    format!("SUBSTRING does not read a length under 0 the same way in {source} and {target}"),
                 ));
             }
         }
@@ -386,7 +387,7 @@ pub(crate) fn differences(
             if mysql && several {
                 found.push((
                     WarningKind::TrimCharacters,
-                    "with several characters, TRIM cuts the whole string in MySQL and MariaDB, and each of its characters elsewhere"
+                    "TRIM with several characters cuts the whole string in MySQL and MariaDB, and each of its characters elsewhere"
                         .to_string(),
                 ));
             }
@@ -405,6 +406,40 @@ pub(crate) fn differences(
         Call::StartOfMonth { .. } => {}
     }
     found
+}
+
+/// Function that the servers of an engine know.
+struct Known {
+    name: &'static str,
+    /// Does its name count in any case?
+    any_case: bool,
+    bounds: Bounds,
+}
+
+/// Tables written by `build.rs`.
+mod tables {
+    use super::Known;
+    use crate::version::{Bounds, Version};
+
+    include!(concat!(env!("OUT_DIR"), "/functions.rs"));
+}
+
+/// Does the version have a function of this name?
+pub(crate) fn is_known(name: &str, dialect: Dialect) -> bool {
+    let known = match dialect.engine() {
+        MySql => tables::MYSQL,
+        MariaDb => tables::MARIADB,
+        Postgresql => tables::POSTGRESQL,
+        Sqlite => tables::SQLITE,
+        Duckdb => tables::DUCKDB,
+        Clickhouse => tables::CLICKHOUSE,
+    };
+    let capitals = name.to_ascii_uppercase();
+    let start = known.partition_point(|one| one.name.to_ascii_uppercase() < capitals);
+    known[start..]
+        .iter()
+        .take_while(|one| one.name.eq_ignore_ascii_case(name))
+        .any(|one| (one.any_case || one.name == name) && dialect.has(one.bounds))
 }
 
 /// Does it stand as it is before and after `IN`?

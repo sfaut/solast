@@ -436,7 +436,7 @@ let script = Script::new("SELECT * FROM book PROCEDURE ANALYSE()", Dialect::late
 assert!(script.write_for(postgresql, options).is_err());
 ```
 
-The spelling changes: quotes, operators, casts, limits, and the functions that Solast knows under several names. The other functions, and the types, stay as they are.
+The spelling changes: quotes, operators, casts, limits, and the functions that Solast knows under several names. The other functions stay as they are, with a warning when the target has none of this name, and so do the types.
 
 | `WriteOptions` | Default | Effect |
 | -------------- | ------- | ------ |
