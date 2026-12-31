@@ -48,7 +48,7 @@ LEFT_OUT = re.compile(
     |found_rows|has_.*_privilege|inet_(client|server)_.*|name_const|values|match|json_table|cluster.*|numbers|zeros
     |merge.*|.*dictionary|hostname|transaction_timestamp|statement_timestamp|clock_timestamp|timeofday|encrypt|row|cast
     |convert|convert_tz|if|interval|unnest|glob|like|like_escape|date_add|date_sub|adddate|subdate|timestampadd
-    |timestampdiff|extract|grouping|rollup|cube|range|generate_.*|typeof|get_format|highlight|query.*
+    |timestampdiff|extract|grouping|rollup|cube|range|generate_.*|typeof|get_format|highlight|query.*|concat
     |substring|substr|mid|trim|ltrim|rtrim|btrim|position|locate|instr|strpos)$""",
     re.VERBOSE,
 )
@@ -57,6 +57,8 @@ DAY, MOMENT = "DATE '2024-02-29'", "TIMESTAMP '2026-12-31 23:59:58'"
 JSON, OTHER_JSON = """'{"a": 1, "b": [1, 2]}'""", """'{"a": 2, "c": "x"}'"""
 POINT, SQUARE = "ST_GeomFromText('POINT(1 2)')", "ST_GeomFromText('POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))')"
 LINE = "ST_GeomFromText('LINESTRING(0 0, 3 4)')"
+LIST, OTHER_LIST, NESTED = "[3, 1, 2]", "[2, 4]", "[[1, 2], [3]]"
+UUID = "CAST('0190163d-8694-739b-aea5-966c26f8ad91' AS UUID)"
 ROWS = "(SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 2 UNION ALL SELECT 5 UNION ALL SELECT NULL) AS t"
 WINDOW = "OVER (ORDER BY x)"
 # The engines do not put NULL on the same side.
@@ -74,8 +76,17 @@ ARGUMENTS = [
     ("'abc'", "'b'", "'x'"), ("'abc'", "5", "'*'"), ("'Été'", "5", "'é'"), ("'a,b,c'", "','", "2"), ("'a,b,c'", "','", "-1"), ("'abc'", "2", "1"), ("'-'", "'a'", "'b'"),
     ("'-'", "'a'", "NULL"), ("1", "2", "3"), ("1", "NULL", "3"), ("'day'", DAY, "DATE '2026-12-31'"), ("2024", "2", "29"),
     (JSON, "'$.a'", "9"), (JSON, "'$.b[0]'", "9"), (JSON, "'$.z'", "9"), (JSON, "'one'", "'$.a'"),
-    ("'abc'", "1", "2", "'x'"), ("5", "0", "10", "5"), ("2024", "2", "29", "1", "2", "3"),
+    ("'abc'", "1", "2", "'x'"), ("5", "0", "10", "5"), (LIST,), (NESTED,), (LIST, OTHER_LIST), (LIST, "1"), (LIST, "','"), (LIST, "3"), (UUID,),
+    ("'u09t'", "0"), ("'u09t'",), ("INET6_ATON('::1')",), ("2024", "2", "29", "1", "2", "3"),
 ]
+# Arguments kept for the functions of these names.
+ONLY = {
+    (POINT, SQUARE, LINE): "^(st_|mbr)",
+    (JSON, "'[1, 2]'"): "json",
+    (UUID,): "uuid",
+    ("'u09t'",): "geohash",
+    ("INET6_ATON('::1')",): "inet6",
+}
 # On five rows: 1, 2, 2, 5 and NULL.
 ON_ROWS = ["x", "DISTINCT x", "x = 1", "x, 0.5"]
 ON_WINDOW = ["", "x", "x, 2", "2"]
@@ -110,9 +121,9 @@ def read_meanings():
 def calls_of(name):
     """Arguments and what follows the call, for a function."""
     for arguments in ARGUMENTS:
-        # A geometry or a JSON text, where it has a sense.
+        # What has a sense for some functions alone.
         first = "".join(arguments[:1])
-        if first in (POINT, SQUARE, LINE) and not re.match(r"st_|mbr", name.lower()) or first in (JSON, "'[1, 2]'") and "json" not in name.lower():
+        if any(first in some and not re.search(names, name.lower()) for some, names in ONLY.items()):
             continue
         yield len(arguments), ", ".join(arguments), ""
     for arguments in ON_ROWS:
@@ -271,6 +282,9 @@ def main():
         wanted |= {name for one in meanings for name in one.get(engine, [])}
         keys = [(name, arguments, after) for name in sorted(wanted) for _, arguments, after in calls_of(name)]
         queries = [f"SELECT '=', {name}({arguments}){after}" for name, arguments, after in keys]
+        if engine == "postgresql":
+            for one in (LIST, OTHER_LIST, NESTED):
+                queries = [query.replace(one, f"ARRAY{one}") for query in queries]
         if engine == "sqlite":
             queries = [re.sub(r"\b(DATE|TIMESTAMP) '", "'", query) for query in queries]
         answers = dict(zip(keys, ask(engine, commands[engine], queries)))

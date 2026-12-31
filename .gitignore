@@ -4,3 +4,4 @@ dist/
 .astro/
 # TypeScript types written by the tests with the feature `ts`.
 bindings/
+__pycache__/

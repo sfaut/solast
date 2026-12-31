@@ -54,6 +54,12 @@ pub(crate) enum Call<'a> {
     DayOfWeek { days: Days, value: &'a Expr },
     /// Digest of a text, in hexadecimal small letters.
     Digest { digest: Digest, value: &'a Expr },
+    /// `CONCAT(a, b)`.
+    Concat {
+        /// Is it NULL when one of its arguments is? The others skip it.
+        null: bool,
+        values: &'a [Argument],
+    },
 }
 
 /// First day of the week, and its number.
@@ -289,6 +295,10 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 value: values[0],
             })
         }
+        "CONCAT" if words.iter().all(|word| word.is_empty()) => Some(Call::Concat {
+            null: mysql || engine == ClickHouse,
+            values: &arguments.list,
+        }),
         "MD5" | "SHA" | "SHA1" | "SHA2" | "SHA256" => {
             let digest = match (name.as_str(), &values[1..]) {
                 // The bytes, and not their digits, in ClickHouse; so are
@@ -502,6 +512,33 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             };
             vec![exact(before), Argument(value), exact(after)]
         }
+        Call::Concat { null, values } => {
+            let literal = |one: &crate::tree::Argument| string(&one.value).is_some();
+            let target_null = engine.is_mysql_family() || engine == ClickHouse;
+            // The start, what goes around a value, what is between two, the end.
+            let (before, open, between, close, after) = match engine {
+                _ if null == target_null || values.iter().all(literal) => {
+                    ("CONCAT(", "", ", ", "", ")")
+                }
+                MySql | MariaDb => ("CONCAT_WS('', ", "", ", ", "", ")"),
+                ClickHouse => ("CONCAT(", "ifNull(toString(", ", ", "), '')", ")"),
+                PostgreSql | Sqlite | DuckDb => ("(", "CAST(", " || ", " AS TEXT)", ")"),
+            };
+            let mut pieces = vec![Text(before)];
+            for (place, one) in values.iter().enumerate() {
+                if place > 0 {
+                    pieces.push(Text(between));
+                }
+                // A string is a text already, and is not NULL.
+                if open.is_empty() || literal(one) {
+                    pieces.push(Argument(&one.value));
+                } else {
+                    pieces.extend([exact(open), Argument(&one.value), Text(close)]);
+                }
+            }
+            pieces.push(Text(after));
+            pieces
+        }
         Call::Digest { digest, value } => {
             let (before, after) = match (engine, digest) {
                 (ClickHouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
@@ -608,7 +645,10 @@ pub(crate) fn differences(
                 ));
             }
         }
-        Call::StartOfMonth { .. } | Call::DayOfWeek { .. } | Call::Digest { .. } => {}
+        Call::StartOfMonth { .. }
+        | Call::DayOfWeek { .. }
+        | Call::Digest { .. }
+        | Call::Concat { .. } => {}
     }
     found
 }
