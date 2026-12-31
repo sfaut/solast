@@ -36,7 +36,7 @@ fn grouped(engine: Engine, expr: &str) -> String {
 
 #[test]
 fn groups_the_operators_as_the_servers_do() {
-    use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+    use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
     for (engine, expr, expected) in [
         (MySql, "~a + b", "((~a) + b)"),
         (MySql, "a ^ b * c", "((a ^ b) * c)"),
@@ -47,24 +47,24 @@ fn groups_the_operators_as_the_servers_do() {
         ),
         (MariaDb, "a LIKE b LIKE c", "((a LIKE b) LIKE c)"),
         (MariaDb, "a LIKE b NOT LIKE c", "(a LIKE (b NOT LIKE c))"),
-        (Postgresql, "~a + b", "(~(a + b))"),
-        (Postgresql, "@ a * b || c", "((@ (a * b)) || c)"),
-        (Postgresql, "a & b || c", "((a & b) || c)"),
+        (PostgreSql, "~a + b", "(~(a + b))"),
+        (PostgreSql, "@ a * b || c", "((@ (a * b)) || c)"),
+        (PostgreSql, "a & b || c", "((a & b) || c)"),
         (Sqlite, "a IS NULL", "(a IS NULL)"),
         (Sqlite, "a IS NULL + b", "(a IS (NULL + b))"),
         (Sqlite, "a ISNULL + b", "((a ISNULL) + b)"),
-        (Clickhouse, "-1::String", "((-1)::String)"),
-        (Clickhouse, "-a::String", "(-(a::String))"),
-        (Clickhouse, "a IN (1, 2)", "(a IN (1, 2))"),
-        (Clickhouse, "a IN (1, 2) - b", "(a IN (((1, 2)) - b))"),
-        (Duckdb, "~a + b", "(~(a + b))"),
-        (Duckdb, "~a | b", "((~a) | b)"),
-        (Duckdb, "a || b & c", "(a || (b & c))"),
-        (Duckdb, "a ~ b || c", "(a ~ (b || c))"),
-        (Duckdb, "a = b -> 'c'", "(a = (b -> 'c'))"),
-        (Duckdb, "a -> 'b' = 'c'", "(a -> ('b' = 'c'))"),
-        (Duckdb, "a -> 'b' -> 'c'", "((a -> 'b') -> 'c')"),
-        (Duckdb, "a ->> 'b' = 'c'", "((a ->> 'b') = 'c')"),
+        (ClickHouse, "-1::String", "((-1)::String)"),
+        (ClickHouse, "-a::String", "(-(a::String))"),
+        (ClickHouse, "a IN (1, 2)", "(a IN (1, 2))"),
+        (ClickHouse, "a IN (1, 2) - b", "(a IN (((1, 2)) - b))"),
+        (DuckDb, "~a + b", "(~(a + b))"),
+        (DuckDb, "~a | b", "((~a) | b)"),
+        (DuckDb, "a || b & c", "(a || (b & c))"),
+        (DuckDb, "a ~ b || c", "(a ~ (b || c))"),
+        (DuckDb, "a = b -> 'c'", "(a = (b -> 'c'))"),
+        (DuckDb, "a -> 'b' = 'c'", "(a -> ('b' = 'c'))"),
+        (DuckDb, "a -> 'b' -> 'c'", "((a -> 'b') -> 'c')"),
+        (DuckDb, "a ->> 'b' = 'c'", "((a ->> 'b') = 'c')"),
     ] {
         assert_eq!(grouped(engine, expr), expected, "{engine:?}: {expr}");
     }

@@ -3,7 +3,7 @@
 use solast::tree::{Name, Statement, StatementKind};
 use solast::{Dialect, Engine, ErrorCode, Script};
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 
 fn read(engine: Engine, text: &str) -> Vec<Statement> {
     let script = Script::received(text, Dialect::latest(engine));
@@ -27,20 +27,20 @@ fn tells_the_tables_written_from_the_tables_read() {
     for (engine, text, written, read_tables) in [
         (MySql, "INSERT INTO a SELECT * FROM b", "a", "b"),
         (MySql, "REPLACE INTO a SET x = (SELECT 1 FROM b)", "a", "b"),
-        (Duckdb, "WITH c AS (FROM b) INSERT INTO a FROM c", "a", "b"),
+        (DuckDb, "WITH c AS (FROM b) INSERT INTO a FROM c", "a", "b"),
         (
-            Postgresql,
+            PostgreSql,
             "WITH a AS (SELECT 1) INSERT INTO a TABLE a",
             "a",
             "",
         ),
-        (Postgresql, "UPDATE a SET x = b.x FROM b", "a", "b"),
+        (PostgreSql, "UPDATE a SET x = b.x FROM b", "a", "b"),
         // Only the tables whose columns are assigned.
         (MySql, "UPDATE a JOIN b AS c ON 1 SET c.x = a.x", "b", "a b"),
         (MySql, "UPDATE s.a, b SET s.a.x = 1", "s.a", "s.a b"),
         (MySql, "UPDATE a, b SET x = 1", "a b", "a b"),
         (
-            Postgresql,
+            PostgreSql,
             "DELETE FROM a USING b WHERE a.x = b.x",
             "a",
             "b",
@@ -48,7 +48,7 @@ fn tells_the_tables_written_from_the_tables_read() {
         (MySql, "DELETE c FROM a AS c JOIN b ON 1", "a", "a b"),
         (MySql, "DELETE FROM c USING a AS c JOIN b ON 1", "a", "a b"),
         (
-            Postgresql,
+            PostgreSql,
             "MERGE INTO a USING b ON a.x = b.x WHEN MATCHED THEN DELETE",
             "a",
             "b",
@@ -57,16 +57,16 @@ fn tells_the_tables_written_from_the_tables_read() {
         (MySql, "CREATE INDEX i ON a (x)", "a", ""),
         (MySql, "DROP TABLE a, s.b", "a s.b", ""),
         (MySql, "RENAME TABLE a TO b, c TO d", "a c b d", ""),
-        (Clickhouse, "EXCHANGE TABLES a AND b", "a b", ""),
-        (Postgresql, "TRUNCATE a, b CASCADE", "a b", ""),
-        (Postgresql, "COPY a (x) FROM STDIN", "a", ""),
-        (Postgresql, "COPY (SELECT * FROM b) TO STDOUT", "", "b"),
+        (ClickHouse, "EXCHANGE TABLES a AND b", "a b", ""),
+        (PostgreSql, "TRUNCATE a, b CASCADE", "a b", ""),
+        (PostgreSql, "COPY a (x) FROM STDIN", "a", ""),
+        (PostgreSql, "COPY (SELECT * FROM b) TO STDOUT", "", "b"),
         (MySql, "LOAD DATA INFILE 'f' INTO TABLE a", "a", ""),
         (Sqlite, "ANALYZE main.a", "main.a", ""),
         (MySql, "DESCRIBE a", "", "a"),
-        (Postgresql, "EXPLAIN (COSTS off) SELECT * FROM b", "", "b"),
+        (PostgreSql, "EXPLAIN (COSTS off) SELECT * FROM b", "", "b"),
         (
-            Postgresql,
+            PostgreSql,
             "WITH c AS (DELETE FROM a RETURNING *) SELECT * FROM c, b",
             "a",
             "b",
@@ -97,32 +97,32 @@ fn action(statement: &Statement) -> String {
 fn tells_what_a_statement_does() {
     for (engine, text, expected) in [
         (MySql, "CREATE OR REPLACE VIEW v AS SELECT 1", "Create View"),
-        (Clickhouse, "ATTACH TABLE t", "Create Table"),
-        (Clickhouse, "DETACH TABLE t", "Drop Table"),
+        (ClickHouse, "ATTACH TABLE t", "Create Table"),
+        (ClickHouse, "DETACH TABLE t", "Drop Table"),
         (Sqlite, "ATTACH 'f' AS a", "ATTACH Attach"),
-        (Postgresql, "COMMENT ON TABLE t IS 'x'", "Alter Table"),
+        (PostgreSql, "COMMENT ON TABLE t IS 'x'", "Alter Table"),
         (MySql, "SET a = 1", "SET Session"),
         (MySql, "SET GLOBAL a = 1", "SET ServerSettings"),
         (MySql, "SET b = 1, @@global.a = 1", "SET ServerSettings"),
         (MySql, "SET PERSIST a = 1", "SET ServerSettings"),
         (MySql, "SET PASSWORD = 'x'", "SET PASSWORD Privileges"),
         (MySql, "SET autocommit = ON", "SET Session"),
-        (Postgresql, "SET search_path TO a, b", "SET Session"),
-        (Postgresql, "SET a.b = on", "SET Session"),
+        (PostgreSql, "SET search_path TO a, b", "SET Session"),
+        (PostgreSql, "SET a.b = on", "SET Session"),
         (MySql, "ANALYZE TABLE t", "ANALYZE TABLE Maintenance"),
         (MariaDb, "ANALYZE SELECT 1", "ANALYZE Read"),
         (MySql, "XA START 'x'", "XA DistributedTransaction"),
-        (Postgresql, "COPY t FROM 'f'", "COPY FROM Load"),
-        (Duckdb, "COPY t TO 'f'", "COPY TO FileWrite"),
+        (PostgreSql, "COPY t FROM 'f'", "COPY FROM Load"),
+        (DuckDb, "COPY t TO 'f'", "COPY TO FileWrite"),
         (Sqlite, "VACUUM INTO 'f'", "VACUUM FileWrite"),
-        (Clickhouse, "SYSTEM STOP MERGES", "SYSTEM Maintenance"),
-        (Clickhouse, "SYSTEM DROP MARK CACHE", "SYSTEM Maintenance"),
+        (ClickHouse, "SYSTEM STOP MERGES", "SYSTEM Maintenance"),
+        (ClickHouse, "SYSTEM DROP MARK CACHE", "SYSTEM Maintenance"),
         (
-            Clickhouse,
+            ClickHouse,
             "SYSTEM DROP REPLICA 'r'",
             "SYSTEM ServerControl",
         ),
-        (Clickhouse, "SYSTEM SHUTDOWN", "SYSTEM ServerControl"),
+        (ClickHouse, "SYSTEM SHUTDOWN", "SYSTEM ServerControl"),
         (
             MariaDb,
             "BEGIN NOT ATOMIC SELECT 1; END",
@@ -139,17 +139,17 @@ fn gives_the_statements_that_run() {
     for (engine, text, expected) in [
         (MySql, "EXPLAIN DELETE FROM t", "EXPLAIN Read"),
         (
-            Postgresql,
+            PostgreSql,
             "EXPLAIN (ANALYZE) DELETE FROM t",
             "EXPLAIN ANALYZE Read, Delete",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "EXPLAIN (ANALYZE false) DELETE FROM t",
             "EXPLAIN Read",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "WITH a AS (DELETE FROM t RETURNING *) SELECT * FROM a",
             "Query, Delete",
         ),
@@ -191,7 +191,7 @@ fn tells_a_statement_that_no_engine_has() {
     for (engine, text, code) in [
         (MySql, "SELEC 1", ErrorCode::UnknownStatement),
         (Sqlite, "SHOW TABLES", ErrorCode::UnknownStatement),
-        (Postgresql, "OPTIMIZE t", ErrorCode::UnknownStatement),
+        (PostgreSql, "OPTIMIZE t", ErrorCode::UnknownStatement),
         (MySql, "CREATE TABLE", ErrorCode::ExpectedName),
         (MySql, "INSERT INTO", ErrorCode::ExpectedTable),
     ] {

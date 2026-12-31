@@ -5,7 +5,7 @@ use solast::{Dialect, Edit, Engine, Script, WriteOptions};
 
 use crate::common::commands;
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 
 fn written(from: Engine, to: Engine, text: &str) -> Result<String, String> {
     Script::new(text, Dialect::latest(from))
@@ -19,31 +19,31 @@ fn writes_the_same_forms_in_the_spelling_of_the_target() {
     for (from, to, text, expected) in [
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SELECT `a b`, \"it's\" FROM book # all\nLIMIT 5, 10",
             "SELECT \"a b\", 'it''s' FROM book -- all\nLIMIT 10 OFFSET 5",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SELECT a || b && !c FROM t WHERE a <=> 'x\\n'",
             "SELECT a OR b AND NOT c FROM t WHERE a IS NOT DISTINCT FROM 'x\n'",
         ),
         (
-            Postgresql,
+            PostgreSql,
             MySql,
             "SELECT \"Title\", a::char(10) FROM t LIMIT ALL",
             "SELECT `Title`, CAST(a AS char(10)) FROM t ",
         ),
         (
-            Postgresql,
+            PostgreSql,
             Sqlite,
             "SELECT a::text::int, $$it's$$ FROM t OFFSET 5 ROWS FETCH FIRST 10 ROWS ONLY",
             "SELECT CAST(CAST(a AS text) AS int), 'it''s' FROM t LIMIT 10 OFFSET 5",
         ),
         (
             Sqlite,
-            Postgresql,
+            PostgreSql,
             "SELECT [a], b == c, b != c, b IS c FROM [my t]",
             "SELECT \"a\", b = c, b <> c, b IS NOT DISTINCT FROM c FROM \"my t\"",
         ),
@@ -56,54 +56,54 @@ fn writes_the_same_forms_in_the_spelling_of_the_target() {
         ),
         (
             MySql,
-            Duckdb,
+            DuckDb,
             "SELECT a DIV b, a MOD b",
             "SELECT a // b, a % b",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SELECT CONVERT(a, DATE)",
             "SELECT CAST(a AS DATE)",
         ),
-        (MySql, Postgresql, "SELECT a^b", "SELECT a#b"),
+        (MySql, PostgreSql, "SELECT a^b", "SELECT a#b"),
         (
-            Duckdb,
-            Clickhouse,
+            DuckDb,
+            ClickHouse,
             "INSERT INTO t (a) SELECT 1 -- one",
             "INSERT INTO t (a) SELECT 1 -- one",
         ),
         (
-            Duckdb,
+            DuckDb,
             MySql,
             "SELECT a + INTERVAL 5 DAYS",
             "SELECT a + INTERVAL 5 DAY",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SELECT {d '2026-01-01'}, 'a' 'b'",
             "SELECT DATE '2026-01-01', 'ab'",
         ),
         (
-            Clickhouse,
-            Duckdb,
+            ClickHouse,
+            DuckDb,
             "SELECT f(x -> x + 1, a)",
             "SELECT f(lambda x: x + 1, a)",
         ),
         (
-            Duckdb,
-            Clickhouse,
+            DuckDb,
+            ClickHouse,
             "SELECT f(a, lambda x: x + 1), é FROM t",
             "SELECT f(a, (x) -> x + 1), \"é\" FROM t",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SELECT 1a FROM t",
             "SELECT \"1a\" FROM t",
         ),
-        (MySql, Clickhouse, "SELECT 'a\\\\b'", "SELECT 'a\\\\b'"),
+        (MySql, ClickHouse, "SELECT 'a\\\\b'", "SELECT 'a\\\\b'"),
         (MySql, Sqlite, "SELECT 'a\\\\b'", "SELECT 'a\\b'"),
     ] {
         assert_eq!(written(from, to, text).as_deref(), Ok(expected), "{text}");
@@ -113,29 +113,29 @@ fn writes_the_same_forms_in_the_spelling_of_the_target() {
 #[test]
 fn refuses_a_form_that_the_target_does_not_have() {
     for (from, to, text, what) in [
-        (Postgresql, MySql, "SELECT a || b FROM t", "a || b"),
-        (Clickhouse, Postgresql, "SELECT a FROM t FINAL", "FINAL"),
+        (PostgreSql, MySql, "SELECT a || b FROM t", "a || b"),
+        (ClickHouse, PostgreSql, "SELECT a FROM t FINAL", "FINAL"),
         (
-            Postgresql,
+            PostgreSql,
             MySql,
             "SELECT a IS DISTINCT FROM b",
             "IS DISTINCT FROM",
         ),
         (
-            Duckdb,
-            Postgresql,
+            DuckDb,
+            PostgreSql,
             "SELECT TRY_CAST(a AS int)",
             "TRY_CAST(a AS int)",
         ),
-        (MySql, Postgresql, "SHOW TABLES", "SHOW TABLES"),
-        (Postgresql, MySql, "SELECT a ~ 'x'", "~"),
-        (MySql, Postgresql, "SELECT /*!80000 1, */ 2", "/*!80000"),
+        (MySql, PostgreSql, "SHOW TABLES", "SHOW TABLES"),
+        (PostgreSql, MySql, "SELECT a ~ 'x'", "~"),
+        (MySql, PostgreSql, "SELECT /*!80000 1, */ 2", "/*!80000"),
         // Read there with other priorities.
-        (Postgresql, Sqlite, "SELECT a = b < c", "a = b < c"),
-        (MySql, Postgresql, "SELECT x'41'", "x'41'"),
+        (PostgreSql, Sqlite, "SELECT a = b < c", "a = b < c"),
+        (MySql, PostgreSql, "SELECT x'41'", "x'41'"),
         (
-            Duckdb,
-            Postgresql,
+            DuckDb,
+            PostgreSql,
             "SELECT t.* AS x FROM t",
             "SELECT t.* AS x FROM t",
         ),
@@ -147,14 +147,14 @@ fn refuses_a_form_that_the_target_does_not_have() {
         ),
         (Sqlite, MySql, "SELECT * FROM (SELECT 1)", "(SELECT 1)"),
         (
-            Postgresql,
+            PostgreSql,
             Sqlite,
             "SELECT * FROM a JOIN b JOIN c ON b.x = c.x ON a.x = b.x",
             "a JOIN b JOIN c ON b.x = c.x ON a.x = b.x",
         ),
-        (Postgresql, Clickhouse, "SELECT a & b", "a & b"),
+        (PostgreSql, ClickHouse, "SELECT a & b", "a & b"),
         (
-            Duckdb,
+            DuckDb,
             MySql,
             "SELECT INTERVAL '1' DAY TO HOUR",
             "INTERVAL '1' DAY TO HOUR",

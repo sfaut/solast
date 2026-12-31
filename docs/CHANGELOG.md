@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org/). Until v1.0.0, a mino
 ### ⚠️ Changes to follow
 
 - **`write_for` takes its options**: `script.write_for(target)` becomes `script.write_for(target, WriteOptions::default())`. It gives a `Written`, with the text, its warnings and `origin`. Its errors are `Warning`s, with a `kind` to test and a `message` to show, in place of `Unsupported`: the form is `error.span.of(text)`.
+- **The engines are written as their own names cut their words**: `Engine::Postgresql`, `Engine::Duckdb` and `Engine::Clickhouse` become `Engine::PostgreSql`, `Engine::DuckDb` and `Engine::ClickHouse`, as `MySql` and `MariaDb`. Their texts (`"postgresql"`...) stay the same.
 
 ### ✨ New features
 

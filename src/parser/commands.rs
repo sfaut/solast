@@ -12,7 +12,7 @@ use crate::effect::Effect;
 use crate::tree::Command;
 
 use Effect as E;
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 use Reader as R;
 
 /// How what follows the first words of a command is read.
@@ -92,23 +92,23 @@ impl Parser<'_> {
 }
 
 const MYSQL: &[Engine] = &[MySql, MariaDb];
-const POSTGRESQL: &[Engine] = &[Postgresql];
-const DUCKDB: &[Engine] = &[Duckdb];
+const POSTGRESQL: &[Engine] = &[PostgreSql];
+const DUCKDB: &[Engine] = &[DuckDb];
 const SQLITE: &[Engine] = &[Sqlite];
-const CLICKHOUSE: &[Engine] = &[Clickhouse];
-const SERVERS: &[Engine] = &[MySql, MariaDb, Postgresql];
-const ANY: &[Engine] = &[MySql, MariaDb, Postgresql, Sqlite, Duckdb, Clickhouse];
+const CLICKHOUSE: &[Engine] = &[ClickHouse];
+const SERVERS: &[Engine] = &[MySql, MariaDb, PostgreSql];
+const ANY: &[Engine] = &[MySql, MariaDb, PostgreSql, Sqlite, DuckDb, ClickHouse];
 
 /// First words, engines, effect, reader of the rest; the longest first where
 /// they share words.
 #[rustfmt::skip]
 pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     // Reads.
-    ("SHOW", &[MySql, MariaDb, Postgresql, Duckdb, Clickhouse], E::Read, R::Shown),
+    ("SHOW", &[MySql, MariaDb, PostgreSql, DuckDb, ClickHouse], E::Read, R::Shown),
     ("EXPLAIN QUERY PLAN", SQLITE, E::Read, R::Explained),
     ("EXPLAIN", ANY, E::Read, R::Explained),
-    ("DESCRIBE", &[MySql, MariaDb, Duckdb, Clickhouse], E::Read, R::Explained),
-    ("DESC", &[MySql, MariaDb, Duckdb, Clickhouse], E::Read, R::Explained),
+    ("DESCRIBE", &[MySql, MariaDb, DuckDb, ClickHouse], E::Read, R::Explained),
+    ("DESC", &[MySql, MariaDb, DuckDb, ClickHouse], E::Read, R::Explained),
     ("SUMMARIZE", DUCKDB, E::Read, R::Explained),
     ("HELP", MYSQL, E::Read, R::Rest),
     ("CHECKSUM TABLES", MYSQL, E::Read, R::Named),
@@ -120,15 +120,15 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("FETCH", POSTGRESQL, E::Read, R::Rest),
     ("MOVE", POSTGRESQL, E::Read, R::Rest),
     ("WAIT FOR", POSTGRESQL, E::Read, R::Rest),
-    ("USE", &[MySql, MariaDb, Clickhouse], E::Attach, R::Rest),
+    ("USE", &[MySql, MariaDb, ClickHouse], E::Attach, R::Rest),
 
     // The session.
-    ("SET", &[MySql, MariaDb, Postgresql, Duckdb, Clickhouse], E::Session, R::Set),
+    ("SET", &[MySql, MariaDb, PostgreSql, DuckDb, ClickHouse], E::Session, R::Set),
     ("RESET SESSION AUTHORIZATION", POSTGRESQL, E::Session, R::Rest),
     ("RESET TIME ZONE", POSTGRESQL, E::Session, R::Rest),
     ("RESET PERSIST", MYSQL, E::ServerSettings, R::Rest),
     ("RESET QUERY CACHE", MYSQL, E::Maintenance, R::Rest),
-    ("RESET", &[Postgresql, Duckdb], E::Session, R::Reset),
+    ("RESET", &[PostgreSql, DuckDb], E::Session, R::Reset),
     ("DO", MYSQL, E::Session, R::Expressions),
     ("LOCK INSTANCE FOR BACKUP", MYSQL, E::ServerControl, R::Rest),
     ("UNLOCK INSTANCE", MYSQL, E::ServerControl, R::Rest),
@@ -139,8 +139,8 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("UNLOCK TABLE", MYSQL, E::Session, R::Rest),
     ("HANDLER", MYSQL, E::Session, R::Handler),
     ("PREPARE TRANSACTION", POSTGRESQL, E::DistributedTransaction, R::Rest),
-    ("PREPARE", &[MySql, MariaDb, Postgresql, Duckdb], E::Session, R::Prepared),
-    ("DEALLOCATE", &[MySql, MariaDb, Postgresql, Duckdb], E::Session, R::Rest),
+    ("PREPARE", &[MySql, MariaDb, PostgreSql, DuckDb], E::Session, R::Prepared),
+    ("DEALLOCATE", &[MySql, MariaDb, PostgreSql, DuckDb], E::Session, R::Rest),
     ("DROP PREPARE", MYSQL, E::Session, R::Rest),
     ("DECLARE", POSTGRESQL, E::Session, R::Cursor),
     ("CLOSE", POSTGRESQL, E::Session, R::Rest),
@@ -154,25 +154,25 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
 
     // Transactions.
     ("START TRANSACTION", SERVERS, E::Transaction, R::Transaction),
-    ("START TRANSACTION", &[Clickhouse, Duckdb], E::Transaction, R::Transaction),
+    ("START TRANSACTION", &[ClickHouse, DuckDb], E::Transaction, R::Transaction),
     ("BEGIN", ANY, E::Transaction, R::Transaction),
     ("COMMIT PREPARED", POSTGRESQL, E::DistributedTransaction, R::Rest),
     ("COMMIT", ANY, E::Transaction, R::Transaction),
-    ("END", &[Postgresql, Sqlite, Duckdb], E::Transaction, R::Transaction),
-    ("ABORT", &[Postgresql, Duckdb], E::Transaction, R::Transaction),
+    ("END", &[PostgreSql, Sqlite, DuckDb], E::Transaction, R::Transaction),
+    ("ABORT", &[PostgreSql, DuckDb], E::Transaction, R::Transaction),
     ("ROLLBACK PREPARED", POSTGRESQL, E::DistributedTransaction, R::Rest),
     ("ROLLBACK", ANY, E::Transaction, R::Transaction),
-    ("SAVEPOINT", &[MySql, MariaDb, Postgresql, Sqlite], E::Transaction, R::Rest),
-    ("RELEASE", &[MySql, MariaDb, Postgresql, Sqlite], E::Transaction, R::Rest),
+    ("SAVEPOINT", &[MySql, MariaDb, PostgreSql, Sqlite], E::Transaction, R::Rest),
+    ("RELEASE", &[MySql, MariaDb, PostgreSql, Sqlite], E::Transaction, R::Rest),
     ("XA", MYSQL, E::DistributedTransaction, R::Rest),
 
     // Code that the text does not show.
-    ("CALL", &[MySql, MariaDb, Postgresql, Duckdb], E::Call, R::Called),
+    ("CALL", &[MySql, MariaDb, PostgreSql, DuckDb], E::Call, R::Called),
     ("EXECUTE IMMEDIATE", &[MariaDb], E::Call, R::Expressions),
-    ("EXECUTE", &[MySql, MariaDb, Postgresql, Duckdb], E::Call, R::Rest),
+    ("EXECUTE", &[MySql, MariaDb, PostgreSql, DuckDb], E::Call, R::Rest),
     ("DO", POSTGRESQL, E::Call, R::Rest),
     ("BINLOG", MYSQL, E::Unknown, R::Rest),
-    ("PRAGMA", &[Sqlite, Duckdb], E::Unknown, R::Pragma),
+    ("PRAGMA", &[Sqlite, DuckDb], E::Unknown, R::Pragma),
 
     // Rows and files.
     ("LOAD INDEX INTO CACHE", MYSQL, E::Maintenance, R::Named),
@@ -180,7 +180,7 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("LOAD XML", MYSQL, E::Load, R::Loaded),
     ("IMPORT TABLE", MYSQL, E::Load, R::Rest),
     ("COPY FROM DATABASE", DUCKDB, E::Load, R::Rest),
-    ("COPY", &[Postgresql, Duckdb], E::Load, R::Copied),
+    ("COPY", &[PostgreSql, DuckDb], E::Load, R::Copied),
     ("IMPORT DATABASE", DUCKDB, E::Load, R::Rest),
     ("EXPORT DATABASE", DUCKDB, E::FileWrite, R::Rest),
     ("IMPORT FOREIGN SCHEMA", POSTGRESQL, E::Load, R::Rest),
@@ -190,8 +190,8 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("RESTORE DATABASE", CLICKHOUSE, E::Load, R::Rest),
     ("RESTORE ALL", CLICKHOUSE, E::Load, R::Rest),
     ("RESTORE", CLICKHOUSE, E::Load, R::Rest),
-    ("ATTACH", &[Sqlite, Duckdb], E::Attach, R::Attached),
-    ("DETACH", &[Sqlite, Duckdb], E::Attach, R::Rest),
+    ("ATTACH", &[Sqlite, DuckDb], E::Attach, R::Attached),
+    ("DETACH", &[Sqlite, DuckDb], E::Attach, R::Rest),
     ("CONNECT", DUCKDB, E::Attach, R::Rest),
     ("USE", DUCKDB, E::Attach, R::Rest),
 
@@ -201,31 +201,31 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("ANALYZE TABLES", MYSQL, E::Maintenance, R::Named),
     ("ANALYZE TABLE", MYSQL, E::Maintenance, R::Named),
     ("ANALYZE", &[MariaDb], E::Read, R::Explained),
-    ("ANALYZE", &[Postgresql, Sqlite, Duckdb], E::Maintenance, R::Maintained),
+    ("ANALYZE", &[PostgreSql, Sqlite, DuckDb], E::Maintenance, R::Maintained),
     ("ANALYSE", POSTGRESQL, E::Maintenance, R::Maintained),
-    ("OPTIMIZE", &[MySql, MariaDb, Clickhouse], E::Maintenance, R::Maintained),
+    ("OPTIMIZE", &[MySql, MariaDb, ClickHouse], E::Maintenance, R::Maintained),
     ("REPAIR", MYSQL, E::Maintenance, R::Maintained),
     ("CHECK TABLES", MYSQL, E::Maintenance, R::Named),
     ("CHECK TABLE", MYSQL, E::Maintenance, R::Named),
     ("FLUSH", MYSQL, E::Maintenance, R::Rest),
     ("CACHE INDEX", MYSQL, E::Maintenance, R::Named),
-    ("VACUUM", &[Postgresql, Sqlite, Duckdb], E::Maintenance, R::Vacuumed),
-    ("REINDEX", &[Postgresql, Sqlite], E::Maintenance, R::Rest),
+    ("VACUUM", &[PostgreSql, Sqlite, DuckDb], E::Maintenance, R::Vacuumed),
+    ("REINDEX", &[PostgreSql, Sqlite], E::Maintenance, R::Rest),
     ("CLUSTER", POSTGRESQL, E::Maintenance, R::Maintained),
     ("REPACK", POSTGRESQL, E::Maintenance, R::Maintained),
-    ("CHECKPOINT", &[Postgresql, Duckdb], E::Maintenance, R::Rest),
+    ("CHECKPOINT", &[PostgreSql, DuckDb], E::Maintenance, R::Rest),
     ("FORCE CHECKPOINT", DUCKDB, E::Maintenance, R::Rest),
-    ("REFRESH MATERIALIZED VIEW", &[Postgresql, Duckdb], E::Maintenance, R::Maintained),
+    ("REFRESH MATERIALIZED VIEW", &[PostgreSql, DuckDb], E::Maintenance, R::Maintained),
 
     // Privileges.
-    ("GRANT", &[MySql, MariaDb, Postgresql, Clickhouse], E::Privileges, R::Rest),
-    ("REVOKE", &[MySql, MariaDb, Postgresql, Clickhouse], E::Privileges, R::Rest),
+    ("GRANT", &[MySql, MariaDb, PostgreSql, ClickHouse], E::Privileges, R::Rest),
+    ("REVOKE", &[MySql, MariaDb, PostgreSql, ClickHouse], E::Privileges, R::Rest),
     ("REASSIGN OWNED", POSTGRESQL, E::Privileges, R::Rest),
     ("DROP OWNED", POSTGRESQL, E::Privileges, R::Rest),
     ("MOVE", CLICKHOUSE, E::Privileges, R::Rest),
 
     // Extensions.
-    ("INSTALL", &[MySql, MariaDb, Duckdb], E::Extension, R::Rest),
+    ("INSTALL", &[MySql, MariaDb, DuckDb], E::Extension, R::Rest),
     ("FORCE INSTALL", DUCKDB, E::Extension, R::Rest),
     ("UPDATE EXTENSIONS", DUCKDB, E::Extension, R::Rest),
     ("UNINSTALL", MYSQL, E::Extension, R::Rest),
@@ -249,7 +249,7 @@ pub(super) const COMMANDS: &[(&str, &[Engine], Effect, Reader)] = &[
     ("PURGE", MYSQL, E::ReplicationReset, R::Rest),
 
     // The server.
-    ("KILL", &[MySql, MariaDb, Clickhouse], E::Sessions, R::Rest),
+    ("KILL", &[MySql, MariaDb, ClickHouse], E::Sessions, R::Rest),
     ("SHUTDOWN", MYSQL, E::ServerControl, R::Rest),
     ("RESTART", MYSQL, E::ServerControl, R::Rest),
     ("ALTER INSTANCE", MYSQL, E::ServerControl, R::Rest),

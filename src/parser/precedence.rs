@@ -140,9 +140,9 @@ const CLICKHOUSE: Levels = Levels {
 pub(super) fn levels(engine: Engine) -> &'static Levels {
     match engine {
         Engine::MySql | Engine::MariaDb => &MYSQL,
-        Engine::Postgresql => &POSTGRESQL,
-        Engine::Duckdb => &DUCKDB,
+        Engine::PostgreSql => &POSTGRESQL,
+        Engine::DuckDb => &DUCKDB,
         Engine::Sqlite => &SQLITE,
-        Engine::Clickhouse => &CLICKHOUSE,
+        Engine::ClickHouse => &CLICKHOUSE,
     }
 }

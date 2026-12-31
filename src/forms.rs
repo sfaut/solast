@@ -16,29 +16,29 @@ use crate::tree::{
     StatementKind, Table, TableKind, TypeArgument, UnaryOperator, Update, WindowReference,
 };
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 
 /// Options and clauses, by the name of their `Extra`, with the engines that
 /// read them the same way.
 const EXTRAS: &[(&str, &[Engine])] = &[
-    ("MATERIALIZED", &[Postgresql, Sqlite, Duckdb]),
-    ("NOT MATERIALIZED", &[Postgresql, Sqlite, Duckdb]),
-    ("WITH ROLLUP", &[MySql, MariaDb, Clickhouse]),
-    ("FOR UPDATE", &[MySql, MariaDb, Postgresql]),
-    ("FOR SHARE", &[MySql, Postgresql]),
+    ("MATERIALIZED", &[PostgreSql, Sqlite, DuckDb]),
+    ("NOT MATERIALIZED", &[PostgreSql, Sqlite, DuckDb]),
+    ("WITH ROLLUP", &[MySql, MariaDb, ClickHouse]),
+    ("FOR UPDATE", &[MySql, MariaDb, PostgreSql]),
+    ("FOR SHARE", &[MySql, PostgreSql]),
     ("LOCK IN SHARE MODE", &[MySql, MariaDb]),
     ("ROWS", ANY),
     ("RANGE", ANY),
-    ("GROUPS", &[Postgresql, Sqlite, Duckdb]),
+    ("GROUPS", &[PostgreSql, Sqlite, DuckDb]),
     ("PARTITION", &[MySql, MariaDb]),
     ("INDEX", &[MySql, MariaDb]),
     ("SEPARATOR", &[MySql, MariaDb]),
     ("IGNORE", &[MySql, MariaDb]),
-    ("OR IGNORE", &[Sqlite, Duckdb]),
-    ("OR REPLACE", &[Sqlite, Duckdb]),
+    ("OR IGNORE", &[Sqlite, DuckDb]),
+    ("OR REPLACE", &[Sqlite, DuckDb]),
     ("ORDER BY", &[MySql, MariaDb]),
     ("LIMIT", &[MySql, MariaDb]),
-    ("WITH ORDINALITY", &[Postgresql, Duckdb]),
+    ("WITH ORDINALITY", &[PostgreSql, DuckDb]),
 ];
 
 /// Words of the joins that every engine reads the same way.
@@ -46,7 +46,7 @@ const JOIN_WORDS: &[&str] = &[
     "", "NATURAL", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "JOIN",
 ];
 
-const ANY: &[Engine] = &[MySql, MariaDb, Postgresql, Sqlite, Duckdb, Clickhouse];
+const ANY: &[Engine] = &[MySql, MariaDb, PostgreSql, Sqlite, DuckDb, ClickHouse];
 
 /// Types that the `CAST` of MySQL and MariaDB takes: other names than those
 /// of the columns.
@@ -98,7 +98,7 @@ fn compares(operator: BinaryOperator) -> bool {
 }
 
 fn postgresql_like(engine: Engine) -> bool {
-    matches!(engine, Postgresql | Duckdb)
+    matches!(engine, PostgreSql | DuckDb)
 }
 
 /// Position of the first form of `node`, without what it holds, that
@@ -118,7 +118,7 @@ pub(crate) fn missing(node: Node<'_>, engine: Engine, text: &str) -> Option<Span
                 matches!(rest, "" | "NOWAIT" | "SKIP LOCKED")
             }
             "ROWS" | "RANGE" | "GROUPS" => {
-                !words.contains("EXCLUDE") || matches!(engine, Postgresql | Sqlite | Duckdb)
+                !words.contains("EXCLUDE") || matches!(engine, PostgreSql | Sqlite | DuckDb)
             }
             _ => true,
         };
@@ -132,7 +132,7 @@ pub(crate) fn missing(node: Node<'_>, engine: Engine, text: &str) -> Option<Span
             StatementKind::Insert(insert) => whole(has_insert(insert, engine, text)),
             StatementKind::Update(update) => whole(has_update(update, engine)),
             StatementKind::Delete(delete) => whole(has_delete(delete, engine)),
-            StatementKind::Merge(_) => whole(matches!(engine, Postgresql | Duckdb)),
+            StatementKind::Merge(_) => whole(matches!(engine, PostgreSql | DuckDb)),
             _ => None,
         },
         Node::Query(query) => whole(has_query(query, engine, text)),
@@ -155,7 +155,7 @@ fn has_insert(insert: &Insert, engine: Engine, text: &str) -> bool {
         Source::Default => {
             let alone = insert.columns.is_empty();
             alone
-                && (matches!(engine, Postgresql | Duckdb)
+                && (matches!(engine, PostgreSql | DuckDb)
                     || engine == Sqlite && insert.conflicts.is_empty())
         }
         Source::External(_) => false,
@@ -168,8 +168,8 @@ fn has_insert(insert: &Insert, engine: Engine, text: &str) -> bool {
         } else {
             let constraint = conflict.span.of(text).to_ascii_uppercase();
             let constraint = constraint.contains("ON CONSTRAINT");
-            matches!(engine, Postgresql | Sqlite | Duckdb)
-                && (!constraint || engine == Postgresql)
+            matches!(engine, PostgreSql | Sqlite | DuckDb)
+                && (!constraint || engine == PostgreSql)
                 && (insert.conflicts.len() == 1 || engine == Sqlite)
         }
     });
@@ -178,15 +178,15 @@ fn has_insert(insert: &Insert, engine: Engine, text: &str) -> bool {
         && !insert.conflicts.is_empty()
         && matches!(&insert.source, Source::Query(query)
             if matches!(&query.body, Body::Select(select) if select.filter.is_none()));
-    let replace = !insert.replace || !matches!(engine, Postgresql | Clickhouse | Duckdb);
-    let alias = insert.table.alias.is_none() || matches!(engine, Postgresql | Sqlite);
+    let replace = !insert.replace || !matches!(engine, PostgreSql | ClickHouse | DuckDb);
+    let alias = insert.table.alias.is_none() || matches!(engine, PostgreSql | Sqlite);
     source
         && conflicts
         && !joined
         && replace
         && alias
         && (insert.row_alias.is_none() || engine == MySql)
-        && (insert.returning.is_empty() || !matches!(engine, MySql | Clickhouse))
+        && (insert.returning.is_empty() || !matches!(engine, MySql | ClickHouse))
         && (insert.with.is_none() || !engine.is_mysql_family())
 }
 
@@ -200,14 +200,14 @@ fn has_update(update: &Update, engine: Engine) -> bool {
     let qualified = update.assignments.iter().any(
         |assignment| matches!(&assignment.target.kind, ExprKind::Column(name) if name.parts.len() > 1),
     );
-    let from = matches!(engine, Postgresql | Sqlite | Duckdb);
+    let from = matches!(engine, PostgreSql | Sqlite | DuckDb);
     let ignores = update.extras.iter().any(|extra| extra.name == "OR IGNORE");
     !update.replace
         && (!ignores || engine == Sqlite)
         && (one && !qualified || engine.is_mysql_family())
         && (update.from.is_empty() && !rows || from)
         && (update.returning.is_empty() || from)
-        && engine != Clickhouse
+        && engine != ClickHouse
 }
 
 fn has_delete(delete: &Delete, engine: Engine) -> bool {
@@ -215,27 +215,27 @@ fn has_delete(delete: &Delete, engine: Engine) -> bool {
     let bare = delete.with.is_none()
         && delete.filter.is_some()
         && delete.targets.iter().all(|table| table.alias.is_none());
-    (engine != Clickhouse || bare)
+    (engine != ClickHouse || bare)
         && (delete.targets.len() < 2 || engine.is_mysql_family())
-        && (delete.using.is_empty() || matches!(engine, Postgresql | Duckdb))
-        && (delete.returning.is_empty() || !matches!(engine, MySql | Clickhouse))
+        && (delete.using.is_empty() || matches!(engine, PostgreSql | DuckDb))
+        && (delete.returning.is_empty() || !matches!(engine, MySql | ClickHouse))
 }
 
 fn has_query(query: &Query, engine: Engine, text: &str) -> bool {
     let body = match &query.body {
         Body::Select(select) => {
-            let from_first = matches!(engine, Duckdb | Clickhouse);
+            let from_first = matches!(engine, DuckDb | ClickHouse);
             (!select.items.is_empty() || from_first)
                 && (select.distinct_on.is_empty()
-                    || matches!(engine, Postgresql | Duckdb | Clickhouse))
-                && (select.prewhere.is_none() || engine == Clickhouse)
+                    || matches!(engine, PostgreSql | DuckDb | ClickHouse))
+                && (select.prewhere.is_none() || engine == ClickHouse)
                 && (select.qualify.is_none() || from_first)
                 // `GROUP BY DISTINCT ROLLUP (a)`, `GROUP BY ALL a`.
                 && select.group_by.first().is_none_or(|first| {
                     follows(text, first.span.start, "BY") || follows(text, first.span.start, "(")
                 })
                 // `t.* AS x`.
-                && (engine == Duckdb
+                && (engine == DuckDb
                     || select.items.iter().all(|item| {
                         item.alias.is_none() || !matches!(item.expr.kind, ExprKind::Wildcard { .. })
                     }))
@@ -256,45 +256,45 @@ fn has_query(query: &Query, engine: Engine, text: &str) -> bool {
                 None => true,
                 Some(false) => engine != Sqlite,
                 Some(true) => {
-                    *operator == SetOperator::Union || !matches!(engine, Sqlite | Clickhouse)
+                    *operator == SetOperator::Union || !matches!(engine, Sqlite | ClickHouse)
                 }
             };
-            all && (!by_name || engine == Duckdb)
+            all && (!by_name || engine == DuckDb)
         }
         Body::Values { row, .. } => {
             let bare = query.order_by.is_empty() && query.limit.is_none();
             // MySQL asks for `ROW`, that no other one takes; a list of rows
             // stands alone in none but these.
-            *row == (engine == MySql) && engine != Clickhouse && (engine != Sqlite || bare)
+            *row == (engine == MySql) && engine != ClickHouse && (engine != Sqlite || bare)
         }
         Body::Table(name) => {
             // `TABLE ONLY t`, `TABLE t *`.
             let alone = follows(text, name.span.start, "TABLE")
                 && !text[name.span.end..].trim_start().starts_with('*');
-            alone && matches!(engine, MySql | Postgresql | Duckdb)
+            alone && matches!(engine, MySql | PostgreSql | DuckDb)
         }
         Body::Nested(_) => engine != Sqlite,
         Body::Command(_) => false,
         Body::Missing => true,
     };
     let with = query.with.iter().flat_map(|with| &with.ctes).all(|cte| {
-        engine == Postgresql
+        engine == PostgreSql
             || !matches!(&cte.body, crate::tree::CteBody::Statement(statement)
                 if !matches!(statement.kind, StatementKind::Query(_)))
     });
     let limit = query.limit.as_ref().is_none_or(|limit| {
         (!limit.with_ties
-            || limit.form == LimitForm::Fetch && matches!(engine, MariaDb | Postgresql))
-            && (!limit.percent || engine == Duckdb)
+            || limit.form == LimitForm::Fetch && matches!(engine, MariaDb | PostgreSql))
+            && (!limit.percent || engine == DuckDb)
             // `FETCH FIRST ROW ONLY`.
             && (limit.form != LimitForm::Fetch
                 || limit.take.is_some()
-                || matches!(engine, MariaDb | Postgresql))
+                || matches!(engine, MariaDb | PostgreSql))
             && (limit.form != LimitForm::All
                 || limit.skip.is_none()
-                || matches!(engine, Postgresql | Duckdb))
+                || matches!(engine, PostgreSql | DuckDb))
             && (limit.form != LimitForm::Offset
-                || matches!(engine, Postgresql | Duckdb | Clickhouse))
+                || matches!(engine, PostgreSql | DuckDb | ClickHouse))
     });
     body && with && limit && has_order(&query.order_by, engine)
 }
@@ -305,11 +305,11 @@ fn has_order(items: &[OrderItem], engine: Engine) -> bool {
 
 fn has_table(table: &Table, engine: Engine) -> bool {
     let kind = match &table.kind {
-        TableKind::Name(name) => name.parts.len() < 3 || matches!(engine, Postgresql | Duckdb),
+        TableKind::Name(name) => name.parts.len() < 3 || matches!(engine, PostgreSql | DuckDb),
         TableKind::Functions(functions) => functions.len() == 1 && !engine.is_mysql_family(),
-        TableKind::File(_) => engine == Duckdb,
+        TableKind::File(_) => engine == DuckDb,
         TableKind::Query { lateral, .. } => {
-            (!lateral || matches!(engine, MySql | Postgresql | Duckdb))
+            (!lateral || matches!(engine, MySql | PostgreSql | DuckDb))
                 // They ask for a name.
                 && (table.alias.is_some() || !engine.is_mysql_family())
         }
@@ -325,13 +325,13 @@ fn has_table(table: &Table, engine: Engine) -> bool {
         // `a JOIN b JOIN c ON x ON y`.
         TableKind::Join(join)
             if matches!(join.right.kind, TableKind::Join(_))
-                && matches!(engine, Sqlite | Clickhouse) =>
+                && matches!(engine, Sqlite | ClickHouse) =>
         {
             false
         }
         TableKind::Join(join) => match join.kind {
             JoinKind::Full => !engine.is_mysql_family(),
-            JoinKind::Array => engine == Clickhouse,
+            JoinKind::Array => engine == ClickHouse,
             JoinKind::Other => false,
             _ => true,
         },
@@ -345,7 +345,7 @@ fn has_table(table: &Table, engine: Engine) -> bool {
 
 fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
     use ExprKind as K;
-    let lists = matches!(engine, Duckdb | Clickhouse);
+    let lists = matches!(engine, DuckDb | ClickHouse);
     let postgresql_like = postgresql_like(engine);
     let star = |expr: &Expr| matches!(expr.kind, K::Wildcard { .. });
     match &expr.kind {
@@ -367,16 +367,16 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
                 operator,
                 B::BitAnd | B::BitOr | B::ShiftLeft | B::ShiftRight
             );
-            !star(left) && !star(right) && (!bits || engine != Clickhouse)
+            !star(left) && !star(right) && (!bits || engine != ClickHouse)
         }
-        K::Unary { operator, .. } => *operator != UnaryOperator::BitNot || engine != Clickhouse,
+        K::Unary { operator, .. } => *operator != UnaryOperator::BitNot || engine != ClickHouse,
         K::Literal(Literal::Default) => engine != Sqlite,
         // `1_000` and `0x1F`: numbers here, names there.
         K::Literal(Literal::Number(number)) => {
             let plain = number
                 .bytes()
                 .all(|b| matches!(b, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-'));
-            plain || engine == Duckdb
+            plain || engine == DuckDb
         }
         // `?`, `$1`, `@a`, `:a`: each engine has its own.
         K::Parameter => false,
@@ -385,8 +385,8 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
         }
         K::Is { test, .. } => match test {
             IsTest::Null => true,
-            IsTest::True | IsTest::False => engine != Clickhouse,
-            IsTest::Unknown => !matches!(engine, Sqlite | Clickhouse),
+            IsTest::True | IsTest::False => engine != ClickHouse,
+            IsTest::Unknown => !matches!(engine, Sqlite | ClickHouse),
             IsTest::Other => false,
         },
         K::Between { symmetric, low, .. } => {
@@ -394,18 +394,18 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
                 low.kind,
                 K::Between { .. } | K::Like { .. } | K::In { .. } | K::Is { .. }
             ) || matches!(&low.kind, K::Binary { operator, .. } if compares(*operator));
-            (!symmetric || engine == Postgresql) && (!test || engine == Sqlite)
+            (!symmetric || engine == PostgreSql) && (!test || engine == Sqlite)
         }
         K::In { global, list, .. } => {
-            (!global || engine == Clickhouse) && !matches!(list, InList::Expr(_))
+            (!global || engine == ClickHouse) && !matches!(list, InList::Expr(_))
         }
         // `* LIKE 'a%'`: a choice of columns.
-        K::Like { operand, .. } if matches!(operand.kind, K::Wildcard { .. }) => engine == Duckdb,
+        K::Like { operand, .. } if matches!(operand.kind, K::Wildcard { .. }) => engine == DuckDb,
         K::Like { operator, .. } => match operator {
             LikeOperator::Like => true,
-            LikeOperator::ILike => matches!(engine, Postgresql | Duckdb | Clickhouse),
+            LikeOperator::ILike => matches!(engine, PostgreSql | DuckDb | ClickHouse),
             LikeOperator::SimilarTo => postgresql_like,
-            LikeOperator::Glob => matches!(engine, Sqlite | Duckdb),
+            LikeOperator::Glob => matches!(engine, Sqlite | DuckDb),
             LikeOperator::Regexp | LikeOperator::SoundsLike => engine.is_mysql_family(),
             LikeOperator::MemberOf => engine == MySql,
             LikeOperator::Match => engine == Sqlite,
@@ -430,7 +430,7 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
             let charset = charset.contains("CHARACTER SET") || charset.contains("CHARSET");
             // `TIMESTAMPTZ '...'`.
             let literal = !typed
-                || engine != Clickhouse
+                || engine != ClickHouse
                 || matches!(data_type.name.as_str(), "DATE" | "TIMESTAMP");
             known
                 && !nested
@@ -441,41 +441,41 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
         }
         K::Function(function) => has_function(function, engine, text),
         K::Row(items) => {
-            !matches!(engine, Sqlite | Clickhouse)
+            !matches!(engine, Sqlite | ClickHouse)
                 && (!items.is_empty() || !engine.is_mysql_family())
         }
         K::Array(_) => lists,
         K::Element { operand, .. } => {
             !engine.is_mysql_family()
                 && engine != Sqlite
-                && (engine != Postgresql || !matches!(operand.kind, K::Function(_)))
+                && (engine != PostgreSql || !matches!(operand.kind, K::Function(_)))
         }
-        K::Slice { bounds, .. } => postgresql_like && (bounds.len() < 3 || engine == Duckdb),
+        K::Slice { bounds, .. } => postgresql_like && (bounds.len() < 3 || engine == DuckDb),
         // `t.1`: an element of a tuple.
         K::Field { operand, field } => {
             let position = field.value.starts_with(|c: char| c.is_ascii_digit());
             // `f(a).b`: PostgreSQL asks for `(f(a)).b`.
             let named =
-                engine == Duckdb && field.value != "*" || !matches!(operand.kind, K::Function(_));
+                engine == DuckDb && field.value != "*" || !matches!(operand.kind, K::Function(_));
             postgresql_like && !position && named && !star(operand)
         }
-        K::AtTimeZone { zone, .. } => engine == Postgresql || engine == Duckdb && zone.is_some(),
+        K::AtTimeZone { zone, .. } => engine == PostgreSql || engine == DuckDb && zone.is_some(),
         K::ArrayQuery(_) => postgresql_like,
         K::Lambda { .. } => lists,
-        K::Named { .. } => engine == Clickhouse,
+        K::Named { .. } => engine == ClickHouse,
         // `JSON_OBJECT('a' VALUE 1)` holds pairs without braces.
-        K::Struct(_) => engine == Duckdb && !expr.span.of(text).starts_with(['\'', '"']),
-        K::Comprehension { .. } => engine == Duckdb,
+        K::Struct(_) => engine == DuckDb && !expr.span.of(text).starts_with(['\'', '"']),
+        K::Comprehension { .. } => engine == DuckDb,
         K::Interval { unit, .. } => match engine {
             MySql | MariaDb => {
                 !matches!(unit.as_str(), "" | "CENTURY" | "DECADE" | "MILLENNIUM")
                     && !matches!(unit.as_str(), "MILLISECOND" | "NANOSECOND")
                     && !unit.contains(' ')
             }
-            Clickhouse => !unit.is_empty() && !unit.contains(' '),
+            ClickHouse => !unit.is_empty() && !unit.contains(' '),
             // `INTERVAL '1 day'` alone.
-            Postgresql => unit.is_empty(),
-            Duckdb => true,
+            PostgreSql => unit.is_empty(),
+            DuckDb => true,
             Sqlite => false,
         },
         // The names of the collations are those of each engine.
@@ -497,10 +497,10 @@ fn has_words(function: &Function, name: &str, engine: Engine) -> bool {
             let pattern = start.is_some_and(|start| {
                 matches!(start.kind, ExprKind::Literal(Literal::String { .. }))
             });
-            !pattern || engine == Postgresql
+            !pattern || engine == PostgreSql
         }
         // `POSITION(a, 'x', 3)` of ClickHouse.
-        ("POSITION", ["", "", ..]) => engine == Clickhouse,
+        ("POSITION", ["", "", ..]) => engine == ClickHouse,
         ("CHAR", [values @ .., "USING"]) => {
             engine.is_mysql_family() && values.iter().all(|word| word.is_empty())
         }
@@ -529,7 +529,7 @@ fn has_function(function: &Function, engine: Engine, text: &str) -> bool {
         .any(|argument| argument.name.is_some());
     let sorted = arguments.is_some_and(|arguments| {
         let sorts = match engine {
-            Clickhouse => false,
+            ClickHouse => false,
             MySql | MariaDb => name == "GROUP_CONCAT",
             _ => true,
         };
@@ -540,7 +540,7 @@ fn has_function(function: &Function, engine: Engine, text: &str) -> bool {
             has_order(&window.order_by, engine)
                 // SQLite and MariaDB sort out no doubles in a window.
                 && !(arguments.is_some_and(|arguments| arguments.distinct)
-                    && matches!(engine, MySql | MariaDb | Postgresql | Sqlite))
+                    && matches!(engine, MySql | MariaDb | PostgreSql | Sqlite))
         }
         _ => true,
     };
@@ -581,8 +581,8 @@ fn has_function(function: &Function, engine: Engine, text: &str) -> bool {
         && filter
         && window
         && !sorted
-        && (!grouping || matches!(engine, Postgresql | Duckdb))
-        && (!named || matches!(engine, Postgresql | Duckdb))
-        && (function.parameters.is_empty() || engine == Clickhouse)
-        && (function.within_group.is_empty() || matches!(engine, Postgresql | Duckdb))
+        && (!grouping || matches!(engine, PostgreSql | DuckDb))
+        && (!named || matches!(engine, PostgreSql | DuckDb))
+        && (function.parameters.is_empty() || engine == ClickHouse)
+        && (function.within_group.is_empty() || matches!(engine, PostgreSql | DuckDb))
 }

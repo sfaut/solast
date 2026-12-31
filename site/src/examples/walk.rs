@@ -4,7 +4,7 @@ use solast::{Dialect, Engine, Script};
 fn main() {
     let text = "SELECT UPPER(title) FROM book
         WHERE price > (SELECT AVG(price) FROM book)";
-    let script = Script::new(text, Dialect::latest(Engine::Postgresql));
+    let script = Script::new(text, Dialect::latest(Engine::PostgreSql));
     let statements = script.statements();
 
     let mut functions = Vec::new();

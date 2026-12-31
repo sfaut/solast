@@ -162,7 +162,7 @@ impl Parser<'_> {
     /// name after `AS`.
     pub(super) fn named_expression(&mut self) -> Expr {
         let expr = self.expression();
-        if self.engine != Engine::Clickhouse || !self.accept("AS") {
+        if self.engine != Engine::ClickHouse || !self.accept("AS") {
             return expr;
         }
         let name = self.expect_ident();
@@ -255,7 +255,7 @@ impl Parser<'_> {
         };
         let mut value = self.string_value(0);
         self.pass(1);
-        while !matches!(self.engine, Engine::Sqlite | Engine::Clickhouse)
+        while !matches!(self.engine, Engine::Sqlite | Engine::ClickHouse)
             && matches!(self.kind(0), Some(TokenKind::String(_)))
         {
             value.push_str(&self.string_value(0));
@@ -282,7 +282,7 @@ impl Parser<'_> {
             }
             "{" => self.brace(),
             // ClickHouse: `-1::String` casts the number `-1`.
-            "-" if self.engine == Engine::Clickhouse
+            "-" if self.engine == Engine::ClickHouse
                 && self.kind(1) == Some(TokenKind::Number)
                 && self.is_symbol(2, "::") =>
             {
@@ -311,7 +311,7 @@ impl Parser<'_> {
                 ExprKind::Parameter
             }
             // DuckDB: `#1`, the first column.
-            "#" if self.engine == Engine::Duckdb && self.kind(1) == Some(TokenKind::Number) => {
+            "#" if self.engine == Engine::DuckDb && self.kind(1) == Some(TokenKind::Number) => {
                 self.pass(2);
                 ExprKind::Parameter
             }
@@ -365,7 +365,7 @@ impl Parser<'_> {
             return ExprKind::Array(Vec::new());
         }
         let first = self.named_expression();
-        if self.engine == Engine::Duckdb && self.accept("FOR") {
+        if self.engine == Engine::DuckDb && self.accept("FOR") {
             let names = self.list(Self::expect_ident);
             self.expect("IN");
             let list = Box::new(self.expression());
@@ -392,7 +392,7 @@ impl Parser<'_> {
     /// `{'a': 1}`, `{name:Type}` (ClickHouse), `{d '2026-01-01'}` (ODBC).
     fn brace(&mut self) -> ExprKind {
         self.pass(1);
-        if self.engine == Engine::Clickhouse
+        if self.engine == Engine::ClickHouse
             && self.kind(0) == Some(TokenKind::Word)
             && self.is_symbol(1, ":")
         {
@@ -490,7 +490,7 @@ impl Parser<'_> {
                     return interval;
                 }
             }
-            "LAMBDA" if self.engine == Engine::Duckdb && !opens && !self.is_symbol(1, ".") => {
+            "LAMBDA" if self.engine == Engine::DuckDb && !opens && !self.is_symbol(1, ".") => {
                 if let Some(lambda) = self.lambda_with_colon() {
                     return lambda;
                 }
@@ -610,7 +610,7 @@ impl Parser<'_> {
         }
         self.pass(2);
         let operand = Box::new(self.expression());
-        if self.engine == Engine::Clickhouse && self.is_symbol(0, ",") {
+        if self.engine == Engine::ClickHouse && self.is_symbol(0, ",") {
             self.is_a_call(at, errors, issues);
             return self.name_or_call();
         }
@@ -684,12 +684,12 @@ impl Parser<'_> {
         }
         self.pass(1);
         // The precision of `INTERVAL(3) '1 s'`.
-        if self.engine == Engine::Postgresql && self.is_symbol(0, "(") {
+        if self.engine == Engine::PostgreSql && self.is_symbol(0, "(") {
             self.skip_parentheses();
         }
         let is_string = matches!(self.kind(0), Some(TokenKind::String(_)));
         // `INTERVAL '1' + 1 DAY`.
-        let whole = self.engine.is_mysql_family() || self.engine == Engine::Clickhouse;
+        let whole = self.engine.is_mysql_family() || self.engine == Engine::ClickHouse;
         let value = if is_string && (known || !whole) {
             // The string alone: what follows is a unit, not an operand.
             let start = self.at;
@@ -730,7 +730,7 @@ impl Parser<'_> {
         self.skip_parentheses();
         let ranges = matches!(
             self.engine,
-            Engine::Postgresql | Engine::Duckdb | Engine::Clickhouse
+            Engine::PostgreSql | Engine::DuckDb | Engine::ClickHouse
         );
         if ranges && self.accept("TO") {
             let to = self.text(0).to_ascii_uppercase();
@@ -767,7 +767,7 @@ impl Parser<'_> {
         let start = self.at;
         let opens = self.is_symbol(1, "(");
         // ClickHouse reserves nothing: `limit > 2`, `sum(order)`.
-        let clause = self.engine == Engine::Clickhouse
+        let clause = self.engine == Engine::ClickHouse
             && self.kind(0) == Some(TokenKind::Word)
             && (self.is_any(0, super::query::CLICKHOUSE_NAMES) || self.is_symbol(1, ")"));
         let first =
@@ -820,7 +820,7 @@ impl Parser<'_> {
             "UTC_TIME",
             "UTC_TIMESTAMP",
         ];
-        self.engine != Engine::Clickhouse
+        self.engine != Engine::ClickHouse
             && self.is_any(0, FUNCTIONS)
             && (self.dialect.is_reserved(self.text(0))
                 || self.text(0).to_ascii_uppercase().starts_with("CURRENT_"))
@@ -829,7 +829,7 @@ impl Parser<'_> {
     /// `* EXCEPT (a) REPLACE (b AS c)`.
     fn wildcard_options(&mut self) -> Vec<Extra> {
         let mut extras = Vec::new();
-        if !matches!(self.engine, Engine::Duckdb | Engine::Clickhouse) {
+        if !matches!(self.engine, Engine::DuckDb | Engine::ClickHouse) {
             return extras;
         }
         loop {
@@ -893,12 +893,12 @@ impl Parser<'_> {
             "-" => binary(B::Subtract, levels.additive),
             "*" => binary(B::Multiply, levels.multiplicative),
             "/" => binary(B::Divide, levels.multiplicative),
-            "//" if engine == Engine::Duckdb => binary(B::IntegerDivide, levels.multiplicative),
+            "//" if engine == Engine::DuckDb => binary(B::IntegerDivide, levels.multiplicative),
             "%" => binary(B::Modulo, levels.multiplicative),
             "^" if postgresql => binary(B::Power, levels.power),
-            "**" if engine == Engine::Duckdb => binary(B::Power, levels.power),
+            "**" if engine == Engine::DuckDb => binary(B::Power, levels.power),
             "^" if mysql => binary(B::BitXor, levels.power),
-            "#" if engine == Engine::Postgresql => binary(B::BitXor, levels.other),
+            "#" if engine == Engine::PostgreSql => binary(B::BitXor, levels.other),
             "||" if self.dialect.joins_with_pipes() => {
                 logical(LogicalOperator::Concat, levels.concat)
             }
@@ -909,15 +909,15 @@ impl Parser<'_> {
             "<<" => binary(B::ShiftLeft, levels.shift),
             ">>" => binary(B::ShiftRight, levels.shift),
             ":=" => binary(B::Assign, levels.assign),
-            "->" if matches!(engine, Engine::Clickhouse | Engine::Duckdb) => {
+            "->" if matches!(engine, Engine::ClickHouse | Engine::DuckDb) => {
                 (Operator::Arrow, levels.arrow)
             }
-            "->>" if engine == Engine::Duckdb => binary(B::JsonGetText, levels.json),
+            "->>" if engine == Engine::DuckDb => binary(B::JsonGetText, levels.json),
             "->" => binary(B::JsonGet, levels.json),
             "->>" => binary(B::JsonGetText, levels.json),
-            "~" if engine == Engine::Duckdb => binary(B::Matches, levels.predicate),
+            "~" if engine == Engine::DuckDb => binary(B::Matches, levels.predicate),
             "~" if postgresql => binary(B::Matches, levels.other),
-            "!~" | "~*" | "!~*" | "~~" | "!~~" | "~~~" if engine == Engine::Duckdb => {
+            "!~" | "~*" | "!~*" | "~~" | "!~~" | "~~~" if engine == Engine::DuckDb => {
                 binary(B::Other, levels.predicate)
             }
             "::" => (Operator::Cast, POSTFIX),
@@ -926,7 +926,7 @@ impl Parser<'_> {
             "." if !matches!(left.kind, ExprKind::Literal(Literal::Number(_))) => {
                 (Operator::Dot, POSTFIX)
             }
-            "?" if engine == Engine::Clickhouse => (Operator::Ternary, levels.ternary),
+            "?" if engine == Engine::ClickHouse => (Operator::Ternary, levels.ternary),
             symbol
                 if postgresql
                     && symbol
@@ -972,12 +972,12 @@ impl Parser<'_> {
                 return infix(Operator::In { negated, global }, at + 1, levels.predicate);
             }
             "LIKE" => return like(LikeOperator::Like, 1),
-            "ILIKE" if engine.is_postgresql_family() || engine == Engine::Clickhouse => {
+            "ILIKE" if engine.is_postgresql_family() || engine == Engine::ClickHouse => {
                 return like(LikeOperator::ILike, 1);
             }
             "SIMILAR" if self.is_word(at + 1, "TO") => return like(LikeOperator::SimilarTo, 2),
             "REGEXP" | "RLIKE" => return like(LikeOperator::Regexp, 1),
-            "GLOB" if matches!(engine, Engine::Sqlite | Engine::Duckdb) => {
+            "GLOB" if matches!(engine, Engine::Sqlite | Engine::DuckDb) => {
                 return like(LikeOperator::Glob, 1);
             }
             "MATCH" if engine == Engine::Sqlite => return like(LikeOperator::Match, 1),
@@ -999,13 +999,13 @@ impl Parser<'_> {
                 let negated = word == "NOTNULL";
                 infix(Operator::IsNull { negated }, 1, levels.is)
             }
-            "DIV" if mysql || engine == Engine::Clickhouse => {
+            "DIV" if mysql || engine == Engine::ClickHouse => {
                 infix(Operator::Binary(B::IntegerDivide), 1, levels.multiplicative)
             }
-            "MOD" if mysql || engine == Engine::Clickhouse => {
+            "MOD" if mysql || engine == Engine::ClickHouse => {
                 infix(Operator::Binary(B::Modulo), 1, levels.multiplicative)
             }
-            "GLOBAL" if engine == Engine::Clickhouse => {
+            "GLOBAL" if engine == Engine::ClickHouse => {
                 let negated = self.is_word(1, "NOT");
                 let global = true;
                 let at = 1 + usize::from(negated);
@@ -1080,7 +1080,7 @@ impl Parser<'_> {
                 let low = match self.engine {
                     Engine::Sqlite => levels.and + 1,
                     Engine::MariaDb => levels.predicate,
-                    Engine::Postgresql => levels.order.min(levels.equality),
+                    Engine::PostgreSql => levels.order.min(levels.equality),
                     _ => level + 1,
                 };
                 let low = Box::new(self.expression_from(low));
@@ -1240,7 +1240,7 @@ impl Parser<'_> {
             None if self.engine == Engine::Sqlite => {
                 return self.same_value(operand, negated, at, level);
             }
-            None if self.engine == Engine::Postgresql => {
+            None if self.engine == Engine::PostgreSql => {
                 const WORDS: &[&str] = &[
                     "NFC",
                     "NFD",
@@ -1305,7 +1305,7 @@ impl Parser<'_> {
             let values = self.expression_list();
             let list = missing(self.here());
             // ClickHouse: `a IN (1, 2) - b` looks into `(1, 2) - b`.
-            if self.engine != Engine::Clickhouse || !self.binds_tighter(&list, level) {
+            if self.engine != Engine::ClickHouse || !self.binds_tighter(&list, level) {
                 return InList::Values(values);
             }
             let list = Expr {
@@ -1314,7 +1314,7 @@ impl Parser<'_> {
             };
             return InList::Expr(Box::new(self.climb_from(list, level + 1)));
         }
-        if self.engine.is_mysql_family() || self.engine == Engine::Postgresql {
+        if self.engine.is_mysql_family() || self.engine == Engine::PostgreSql {
             self.expected("(");
         }
         InList::Expr(Box::new(self.expression_from(level + 1)))
@@ -1360,7 +1360,7 @@ impl Parser<'_> {
             self.expect_ident()
         };
         // DuckDB calls a function on what is before the `.`.
-        if self.is_symbol(0, "(") && self.engine == Engine::Duckdb {
+        if self.is_symbol(0, "(") && self.engine == Engine::DuckDb {
             let name = Name {
                 span: field.span,
                 parts: vec![field],
@@ -1374,7 +1374,7 @@ impl Parser<'_> {
     /// side cannot be a parameter.
     fn arrow(&mut self, left: Box<Expr>, at: Span, level: u8) -> ExprKind {
         let parameters = parameters_of(&left);
-        if self.engine == Engine::Duckdb && (parameters.is_none() || !self.in_lambda_function()) {
+        if self.engine == Engine::DuckDb && (parameters.is_none() || !self.in_lambda_function()) {
             return ExprKind::Binary {
                 operator: B::JsonGet,
                 at,
@@ -1389,7 +1389,7 @@ impl Parser<'_> {
             ));
             return left.kind;
         };
-        let body = if self.engine == Engine::Duckdb {
+        let body = if self.engine == Engine::DuckDb {
             self.arrow_body()
         } else {
             self.expression_from(level)

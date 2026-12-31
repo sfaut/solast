@@ -41,9 +41,9 @@ fn cuts_the_reference_files_at_each_line() {
 #[test]
 fn follows_the_slash_comments_of_clickhouse() {
     let text = "SELECT 'a//b', 1 // it's; DROP TABLE t\n, 2 /* // */; SELECT 3";
-    assert_eq!(sqls_of(text, Engine::Clickhouse).len(), 2);
+    assert_eq!(sqls_of(text, Engine::ClickHouse).len(), 2);
     // DuckDB divides whole numbers with `//`.
-    assert_eq!(sqls_of("SELECT 7 // 2; SELECT 1", Engine::Duckdb).len(), 2);
+    assert_eq!(sqls_of("SELECT 7 // 2; SELECT 1", Engine::DuckDb).len(), 2);
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn follows_the_lexical_rules_of_duckdb() {
     assert_eq!(
         sqls_of(
             "SELECT $$a;b$$; SELECT $t$a;$$;b$t$, $T1$;$T1$; 3",
-            Engine::Duckdb
+            Engine::DuckDb
         ),
         ["SELECT $$a;b$$", "SELECT $t$a;$$;b$t$, $T1$;$T1$", "3"]
     );
@@ -85,7 +85,7 @@ fn follows_the_lexical_rules_of_duckdb() {
     assert_eq!(
         sqls_of(
             "SELECT 1 AS a$b$c; SELECT x$$; SELECT $1; SELECT $1$;$",
-            Engine::Duckdb
+            Engine::DuckDb
         ),
         [
             "SELECT 1 AS a$b$c",
@@ -97,19 +97,19 @@ fn follows_the_lexical_rules_of_duckdb() {
     );
     // Block comments nest.
     assert_eq!(
-        sqls_of("SELECT 1 /* a /* ; */ ; */; SELECT 2", Engine::Duckdb),
+        sqls_of("SELECT 1 /* a /* ; */ ; */; SELECT 2", Engine::DuckDb),
         ["SELECT 1", "SELECT 2"]
     );
     // The backslash escapes in an `E` string only.
     assert_eq!(
-        sqls_of("SELECT E'\\';', e'\\';'; SELECT 'a\\'", Engine::Duckdb),
+        sqls_of("SELECT E'\\';', e'\\';'; SELECT 'a\\'", Engine::DuckDb),
         ["SELECT E'\\';', e'\\';'", "SELECT 'a\\'"]
     );
     // `#` opens no comment, `[` quotes no name, a trigger has no body.
     assert_eq!(
         sqls_of(
             "SELECT [1, 2] # x; CREATE TRIGGER g BEGIN; END",
-            Engine::Duckdb
+            Engine::DuckDb
         ),
         ["SELECT [1, 2] # x", "CREATE TRIGGER g BEGIN", "END"]
     );
@@ -131,12 +131,12 @@ fn keeps_the_body_of_a_postgresql_routine_whole() {
     assert_eq!(
         sqls_of(
             &format!("{procedure};\nSELECT 1; BEGIN; COMMIT"),
-            Engine::Postgresql
+            Engine::PostgreSql
         ),
         [procedure, "SELECT 1", "BEGIN", "COMMIT"]
     );
     // Without the rule, each `;` ends a statement.
-    assert_eq!(sqls_of(procedure, Engine::Duckdb).len(), 3);
+    assert_eq!(sqls_of(procedure, Engine::DuckDb).len(), 3);
 }
 
 #[test]
@@ -228,20 +228,20 @@ fn closes_a_body_at_its_own_end() {
         ),
         (Engine::Sqlite, "CREATE TABLE trigger_log (a)"),
         (
-            Engine::Postgresql,
+            Engine::PostgreSql,
             "CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; END",
         ),
         // A CASE outside a block opens nothing, nor does the word `begin`.
         (
-            Engine::Postgresql,
+            Engine::PostgreSql,
             "CREATE FUNCTION f() RETURNS int RETURN CASE WHEN true THEN 1 END",
         ),
         (
-            Engine::Postgresql,
+            Engine::PostgreSql,
             "CREATE FUNCTION f(\"BEGIN\" int) RETURNS int RETURN 1",
         ),
-        (Engine::Postgresql, "BEGIN"),
-        (Engine::Postgresql, "CREATE TABLE begin (a int)"),
+        (Engine::PostgreSql, "BEGIN"),
+        (Engine::PostgreSql, "CREATE TABLE begin (a int)"),
     ] {
         let text = format!("{statement}; SELECT 1");
         assert_eq!(sqls_of(&text, engine), [statement, "SELECT 1"]);

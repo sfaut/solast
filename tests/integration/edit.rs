@@ -17,7 +17,7 @@ fn edited(engine: Engine, text: &str, change: impl Fn(&mut Edit, &Query)) -> Str
 
 #[test]
 fn sets_the_limit_and_leaves_the_rest() {
-    use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql};
+    use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql};
     for (engine, text, expected) in [
         (
             MySql,
@@ -52,32 +52,32 @@ fn sets_the_limit_and_leaves_the_rest() {
             "SELECT a FROM t LIMIT 9 PROCEDURE ANALYSE()",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "SELECT a FROM t LIMIT ALL OFFSET 2",
             "SELECT a FROM t LIMIT 9 OFFSET 2",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "SELECT a FROM t OFFSET 2",
             "SELECT a FROM t LIMIT 9 OFFSET 2",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "SELECT a FROM t FETCH FIRST 5 ROWS ONLY",
             "SELECT a FROM t FETCH FIRST 9 ROWS ONLY",
         ),
-        (Duckdb, "FROM t", "FROM t LIMIT 9"),
+        (DuckDb, "FROM t", "FROM t LIMIT 9"),
         (
-            Clickhouse,
+            ClickHouse,
             "SELECT a FROM t LIMIT 1 BY a SETTINGS b = 1",
             "SELECT a FROM t LIMIT 1 BY a LIMIT 9 SETTINGS b = 1",
         ),
         (
-            Clickhouse,
+            ClickHouse,
             "FROM t |> WHERE a SETTINGS b = 1",
             "FROM t |> WHERE a |> LIMIT 9 SETTINGS b = 1",
         ),
-        (Clickhouse, "FROM t |> LIMIT 5", "FROM t |> LIMIT 9"),
+        (ClickHouse, "FROM t |> LIMIT 5", "FROM t |> LIMIT 9"),
     ] {
         let limited = edited(engine, text, |edit, query| {
             edit.set_limit(query, 9);

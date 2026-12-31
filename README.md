@@ -156,7 +156,7 @@ use solast::{Dialect, Engine, Script};
 
 let text = "SELECT UPPER(title) FROM book
             WHERE price > (SELECT AVG(price) FROM book)";
-let script = Script::new(text, Dialect::latest(Engine::Postgresql));
+let script = Script::new(text, Dialect::latest(Engine::PostgreSql));
 let statements = script.statements();
 
 let (mut columns, mut functions) = (Vec::new(), Vec::new());
@@ -243,7 +243,7 @@ use solast::{Dialect, Edit, Engine, Script};
 
 let script = Script::new(
     "select title from book -- the whole shelf",
-    Dialect::latest(Engine::Postgresql),
+    Dialect::latest(Engine::PostgreSql),
 );
 let statements = script.statements();
 if let StatementKind::Query(query) = &statements[0].tree.kind {
@@ -269,7 +269,7 @@ use solast::{Dialect, Edit, Engine, Script};
 
 let script = Script::new(
     "SELECT title FROM book WHERE year > 1950 OR signed ORDER BY title",
-    Dialect::latest(Engine::Postgresql),
+    Dialect::latest(Engine::PostgreSql),
 );
 let statements = script.statements();
 let mut edit = Edit::new(&script);
@@ -365,7 +365,7 @@ WITH "book" AS (SELECT 'Emma' AS title) SELECT title FROM book
 use solast::tree::StatementKind;
 use solast::{Dialect, Edit, Engine, Script};
 
-let script = Script::new("SELECT title FROM book", Dialect::latest(Engine::Postgresql));
+let script = Script::new("SELECT title FROM book", Dialect::latest(Engine::PostgreSql));
 let statements = script.statements();
 if let StatementKind::Query(query) = &statements[0].tree.kind {
     let edited = Edit::new(&script)
@@ -412,7 +412,7 @@ use solast::{Dialect, Engine, Script, WarningKind, WriteOptions};
 
 let options = WriteOptions::default();
 let mysql = Dialect::latest(Engine::MySql);
-let postgresql = Dialect::latest(Engine::Postgresql);
+let postgresql = Dialect::latest(Engine::PostgreSql);
 
 let script = Script::new("SELECT `title` FROM book LIMIT 5, 10", mysql);
 assert_eq!(
@@ -476,7 +476,7 @@ pub extern "C" fn translate() -> usize {
     TEXT.with_borrow_mut(|text| {
         let query = String::from_utf8_lossy(text);
         let written = Script::new(&query, Dialect::latest(Engine::MySql))
-            .write_for(Dialect::latest(Engine::Postgresql), WriteOptions::default())
+            .write_for(Dialect::latest(Engine::PostgreSql), WriteOptions::default())
             .map_or_else(|_| String::new(), |written| written.text);
         *text = written.into_bytes();
         text.len()

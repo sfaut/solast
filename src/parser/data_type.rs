@@ -123,7 +123,7 @@ impl Parser<'_> {
             return TypeArgument::Value(self.expression());
         }
         // `max_dynamic_paths = 8` of the type JSON, `SKIP a.b`.
-        if self.engine == Engine::Clickhouse && (self.is_symbol(1, "=") || self.is_word(0, "SKIP"))
+        if self.engine == Engine::ClickHouse && (self.is_symbol(1, "=") || self.is_word(0, "SKIP"))
         {
             let start = self.here();
             self.skip_until(|parser| parser.is_symbol(0, ","));

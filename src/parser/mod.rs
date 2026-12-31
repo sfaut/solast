@@ -353,7 +353,7 @@ impl<'a> Parser<'a> {
     /// A name between quotes, or any word that is not reserved.
     fn ident(&mut self) -> Option<Ident> {
         // `SELECT 1 PARALLEL WITH DROP TABLE t` (ClickHouse).
-        if self.engine == Engine::Clickhouse && self.are_words(0, "PARALLEL WITH") {
+        if self.engine == Engine::ClickHouse && self.are_words(0, "PARALLEL WITH") {
             return None;
         }
         let is_name = match self.kind(0)? {
@@ -401,7 +401,7 @@ impl<'a> Parser<'a> {
     fn takes_string_alias(&self) -> bool {
         matches!(
             self.engine,
-            Engine::MySql | Engine::MariaDb | Engine::Sqlite | Engine::Duckdb
+            Engine::MySql | Engine::MariaDb | Engine::Sqlite | Engine::DuckDb
         )
     }
 
@@ -425,7 +425,7 @@ impl<'a> Parser<'a> {
 
     /// A parameter that gives a name: `{t:Identifier}` (ClickHouse).
     fn name_parameter(&mut self) -> Option<Ident> {
-        if self.engine != Engine::Clickhouse
+        if self.engine != Engine::ClickHouse
             || !self.is_symbol(0, "{")
             || !self.is_symbol(2, ":")
             || !self.is_symbol(4, "}")

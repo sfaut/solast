@@ -38,7 +38,7 @@ fn tells_a_clause_of_clickhouse_from_a_name() {
         ("SELECT a FROM t FETCH FIRST 5 ROWS ONLY", 1, true),
         ("SELECT a, b LIMIT 5", 2, true),
     ] {
-        let statements = Script::new(text, Dialect::latest(Engine::Clickhouse)).statements();
+        let statements = Script::new(text, Dialect::latest(Engine::ClickHouse)).statements();
         assert_eq!(statements[0].errors, [], "{text}");
         let StatementKind::Query(query) = &statements[0].tree.kind else {
             panic!("a query: {text}");
@@ -84,7 +84,7 @@ fn shape_in(dialect: Dialect, expression: &str) -> String {
 
 #[test]
 fn reads_the_operators_by_their_priorities() {
-    use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+    use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
     for (engine, text, expected) in [
         (MySql, "1 + 2 * 3 - 4", "((1 + (2 * 3)) - 4)"),
         (
@@ -111,28 +111,28 @@ fn reads_the_operators_by_their_priorities() {
             "(a LIKE ('x' COLLATE utf8mb4_bin))",
         ),
         (MariaDb, "a NOT REGEXP b OR c", "((a NOT REGEXP b) OR c)"),
-        (Postgresql, "a || b = c", "((a || b) = c)"),
-        (Postgresql, "a || b + c", "(a || (b + c))"),
-        (Postgresql, "-2 ^ 2", "((- 2) ^ 2)"),
-        (Postgresql, "2 ^ 3 ^ 2", "((2 ^ 3) ^ 2)"),
-        (Postgresql, "-a::int", "(- CAST(a AS int))"),
-        (Postgresql, "a = b IS NULL", "((a = b) IS NULL)"),
-        (Postgresql, "a -> 'b' = 'c'", "((a -> 'b') = 'c')"),
-        (Postgresql, "NOT a IS NULL", "(NOT (a IS NULL))"),
-        (Postgresql, "a < b IN (true)", "(a < (b IN (true)))"),
-        (Postgresql, "a & b | c", "((a & b) | c)"),
+        (PostgreSql, "a || b = c", "((a || b) = c)"),
+        (PostgreSql, "a || b + c", "(a || (b + c))"),
+        (PostgreSql, "-2 ^ 2", "((- 2) ^ 2)"),
+        (PostgreSql, "2 ^ 3 ^ 2", "((2 ^ 3) ^ 2)"),
+        (PostgreSql, "-a::int", "(- CAST(a AS int))"),
+        (PostgreSql, "a = b IS NULL", "((a = b) IS NULL)"),
+        (PostgreSql, "a -> 'b' = 'c'", "((a -> 'b') = 'c')"),
+        (PostgreSql, "NOT a IS NULL", "(NOT (a IS NULL))"),
+        (PostgreSql, "a < b IN (true)", "(a < (b IN (true)))"),
+        (PostgreSql, "a & b | c", "((a & b) | c)"),
         (Sqlite, "a || b * c", "((a || b) * c)"),
         (Sqlite, "a = b < c", "(a = (b < c))"),
         (Sqlite, "a = b IS c", "((a = b) IS c)"),
         (Sqlite, "a | b & c", "((a | b) & c)"),
         (Sqlite, "a NOT NULL AND b", "((a IS NOT NULL) AND b)"),
-        (Duckdb, "a -> 'b' = 'c'", "(a -> ('b' = 'c'))"),
-        (Duckdb, "2 ** 3 * 2", "((2 ** 3) * 2)"),
-        (Clickhouse, "a ? b : c OR d", "a ? b : c OR d"),
-        (Clickhouse, "a || b + c", "(a || (b + c))"),
-        (Clickhouse, "NOT a = b", "(NOT (a = b))"),
-        (Clickhouse, "x -> x + 1", "((x) -> (x + 1))"),
-        (Clickhouse, "-a[1]", "(- (a)[1])"),
+        (DuckDb, "a -> 'b' = 'c'", "(a -> ('b' = 'c'))"),
+        (DuckDb, "2 ** 3 * 2", "((2 ** 3) * 2)"),
+        (ClickHouse, "a ? b : c OR d", "a ? b : c OR d"),
+        (ClickHouse, "a || b + c", "(a || (b + c))"),
+        (ClickHouse, "NOT a = b", "(NOT (a = b))"),
+        (ClickHouse, "x -> x + 1", "((x) -> (x + 1))"),
+        (ClickHouse, "-a[1]", "(- (a)[1])"),
     ] {
         assert_eq!(shape_of(engine, text), expected, "{engine}: {text}");
     }
@@ -190,20 +190,20 @@ fn finds_the_tables_read_at_any_depth() {
             "SELECT * FROM (WITH a AS (SELECT 1) SELECT * FROM a) AS t JOIN a ON 1",
             "a",
         ),
-        (Engine::Duckdb, "FROM book SELECT title", "book"),
-        (Engine::Postgresql, "TABLE book", "book"),
+        (Engine::DuckDb, "FROM book SELECT title", "book"),
+        (Engine::PostgreSql, "TABLE book", "book"),
         (
             Engine::Sqlite,
             "SELECT * FROM a UNION SELECT * FROM b ORDER BY (SELECT 1 FROM c)",
             "a b c",
         ),
         (
-            Engine::Clickhouse,
+            Engine::ClickHouse,
             "SELECT * FROM a ANY LEFT JOIN b USING id ARRAY JOIN c",
             "a b",
         ),
         (
-            Engine::Clickhouse,
+            Engine::ClickHouse,
             "WITH a AS (SELECT 1) FROM b |> JOIN c USING (x) |> JOIN a USING (x)",
             "b c",
         ),
@@ -253,7 +253,7 @@ fn tells_where_a_text_is_wrong() {
             ErrorCode::ExpectedEnd,
         ),
         (
-            Engine::Postgresql,
+            Engine::PostgreSql,
             "SELECT a FROM t LIMIT 5, 10",
             23,
             ErrorCode::ExpectedEnd,

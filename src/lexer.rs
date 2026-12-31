@@ -136,7 +136,7 @@ impl Lexer<'_> {
             }
             b'"' | b'`' if self.rules.identifier_quotes.as_bytes().contains(&byte) => {
                 // ClickHouse alone escapes in its names too.
-                let escapes = self.dialect.engine() == Engine::Clickhouse;
+                let escapes = self.dialect.engine() == Engine::ClickHouse;
                 self.quoted(TokenKind::QuotedName, 0, escapes);
             }
             b'[' if self.rules.bracket_identifiers => {
@@ -170,7 +170,7 @@ impl Lexer<'_> {
 
     /// `#` opens a comment, but for ClickHouse only before a space or a `!`.
     fn opens_hash_comment(&self) -> bool {
-        self.dialect.engine() != Engine::Clickhouse || matches!(self.peek(1), b' ' | b'!')
+        self.dialect.engine() != Engine::ClickHouse || matches!(self.peek(1), b' ' | b'!')
     }
 
     fn line_comment(&mut self) {
@@ -277,7 +277,7 @@ impl Lexer<'_> {
     fn prefixed_string(&mut self) -> bool {
         let engine = self.dialect.engine();
         let postgresql = engine.is_postgresql_family();
-        let unicode = engine == Engine::Postgresql
+        let unicode = engine == Engine::PostgreSql
             && matches!(self.peek(0), b'U' | b'u')
             && self.peek(1) == b'&';
         let (kind, prefix) = match (self.peek(0).to_ascii_uppercase(), self.peek(1)) {
@@ -383,7 +383,7 @@ impl Lexer<'_> {
                 byte.is_ascii_hexdigit() || digit(byte) || { byte.to_ascii_lowercase() == radix }
             });
             // ClickHouse writes hexadecimal floating-point numbers.
-            if engine == Engine::Clickhouse && radix == b'x' {
+            if engine == Engine::ClickHouse && radix == b'x' {
                 end = self.hexadecimal_float(end);
             }
             self.push(TokenKind::Number, end);
@@ -434,10 +434,10 @@ impl Lexer<'_> {
         let next = self.peek(1);
         let word = is_word_byte(next);
         let length = match (self.peek(0), engine) {
-            (b'?', Engine::Sqlite | Engine::Duckdb) if next.is_ascii_digit() => 1,
+            (b'?', Engine::Sqlite | Engine::DuckDb) if next.is_ascii_digit() => 1,
             (b':', Engine::Sqlite) if word => 1,
-            (b'$', Engine::Postgresql) if next.is_ascii_digit() => 1,
-            (b'$', Engine::Duckdb | Engine::Sqlite) if word => 1,
+            (b'$', Engine::PostgreSql) if next.is_ascii_digit() => 1,
+            (b'$', Engine::DuckDb | Engine::Sqlite) if word => 1,
             (b'@', Engine::Sqlite) if word => 1,
             (b'@', Engine::MySql | Engine::MariaDb) => {
                 let system = usize::from(next == b'@');
@@ -500,10 +500,10 @@ impl Lexer<'_> {
                 "<=>", "<=", ">=", "<>", "!=", "<<", ">>", ":=", "||", "&&", "..", "=>",
             ],
             Engine::Sqlite => &["->>", "->", "<=", ">=", "<>", "!=", "==", "<<", ">>", "||"],
-            Engine::Clickhouse => &[
+            Engine::ClickHouse => &[
                 "<=>", "->", "::", "<=", ">=", "<>", "!=", "==", "||", "@@", "|>",
             ],
-            Engine::Postgresql | Engine::Duckdb => &["::", ":=", ".."],
+            Engine::PostgreSql | Engine::DuckDb => &["::", ":=", ".."],
         };
         let length = symbols
             .iter()

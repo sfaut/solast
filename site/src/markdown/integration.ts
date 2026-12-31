@@ -75,7 +75,7 @@ const index = (parts: Part[], told: Map<string, string>, home: string) =>
 \`\`\`rust
 use solast::{Dialect, Engine, Script};
 
-let script = Script::new("SELECT title FROM book", Dialect::latest(Engine::Postgresql));
+let script = Script::new("SELECT title FROM book", Dialect::latest(Engine::PostgreSql));
 for statement in script.statements() {
     println!("{:#?}", statement.tree);
 }

@@ -15,11 +15,11 @@ use crate::tree::{
     StatementKind,
 };
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 use ObjectKind as K;
 
 /// Every engine.
-const ANY: &[Engine] = &[MySql, MariaDb, Postgresql, Sqlite, Duckdb, Clickhouse];
+const ANY: &[Engine] = &[MySql, MariaDb, PostgreSql, Sqlite, DuckDb, ClickHouse];
 
 /// Words of each kind of object, with the engines that have it; the longest
 /// first where they share words.
@@ -28,20 +28,20 @@ const OBJECTS: &[(&str, ObjectKind, &[Engine])] = &[
     ("TABLE", K::Table, ANY),
     ("VIEW", K::View, ANY),
     ("INDEX", K::Index, ANY),
-    ("TRIGGER", K::Trigger, &[MySql, MariaDb, Postgresql, Sqlite, Duckdb]),
-    ("CONSTRAINT TRIGGER", K::Trigger, &[Postgresql]),
-    ("DATABASE", K::Database, &[MySql, MariaDb, Postgresql, Clickhouse, Duckdb]),
-    ("SCHEMA", K::Schema, &[MySql, MariaDb, Postgresql, Duckdb]),
-    ("FUNCTION", K::Function, &[MySql, MariaDb, Postgresql, Duckdb, Clickhouse]),
-    ("PROCEDURE", K::Procedure, &[MySql, MariaDb, Postgresql]),
-    ("SEQUENCE", K::Sequence, &[MariaDb, Postgresql, Duckdb]),
-    ("USER MAPPING", K::UserMapping, &[Postgresql]),
-    ("USER", K::User, &[MySql, MariaDb, Postgresql, Clickhouse]),
-    ("ROLE", K::Role, &[MySql, MariaDb, Postgresql, Clickhouse]),
-    ("SERVER", K::Server, &[MySql, MariaDb, Postgresql]),
-    ("EVENT TRIGGER", K::EventTrigger, &[Postgresql]),
+    ("TRIGGER", K::Trigger, &[MySql, MariaDb, PostgreSql, Sqlite, DuckDb]),
+    ("CONSTRAINT TRIGGER", K::Trigger, &[PostgreSql]),
+    ("DATABASE", K::Database, &[MySql, MariaDb, PostgreSql, ClickHouse, DuckDb]),
+    ("SCHEMA", K::Schema, &[MySql, MariaDb, PostgreSql, DuckDb]),
+    ("FUNCTION", K::Function, &[MySql, MariaDb, PostgreSql, DuckDb, ClickHouse]),
+    ("PROCEDURE", K::Procedure, &[MySql, MariaDb, PostgreSql]),
+    ("SEQUENCE", K::Sequence, &[MariaDb, PostgreSql, DuckDb]),
+    ("USER MAPPING", K::UserMapping, &[PostgreSql]),
+    ("USER", K::User, &[MySql, MariaDb, PostgreSql, ClickHouse]),
+    ("ROLE", K::Role, &[MySql, MariaDb, PostgreSql, ClickHouse]),
+    ("SERVER", K::Server, &[MySql, MariaDb, PostgreSql]),
+    ("EVENT TRIGGER", K::EventTrigger, &[PostgreSql]),
     ("EVENT", K::Event, &[MySql, MariaDb]),
-    ("TABLESPACE", K::Tablespace, &[MySql, MariaDb, Postgresql]),
+    ("TABLESPACE", K::Tablespace, &[MySql, MariaDb, PostgreSql]),
     ("UNDO TABLESPACE", K::Tablespace, &[MySql]),
     ("LOGFILE GROUP", K::LogfileGroup, &[MySql, MariaDb]),
     ("RESOURCE GROUP", K::ResourceGroup, &[MySql]),
@@ -52,59 +52,59 @@ const OBJECTS: &[(&str, ObjectKind, &[Engine])] = &[
     ("JSON RELATIONAL DUALITY VIEW", K::JsonDualityView, &[MySql]),
     ("PACKAGE BODY", K::Package, &[MariaDb]),
     ("PACKAGE", K::Package, &[MariaDb]),
-    ("MATERIALIZED VIEW", K::MaterializedView, &[MySql, Postgresql, Duckdb, Clickhouse]),
-    ("LIVE VIEW", K::View, &[Clickhouse]),
-    ("WINDOW VIEW", K::View, &[Clickhouse]),
-    ("DICTIONARY", K::Dictionary, &[Clickhouse]),
-    ("HYPOTHETICAL INDEX", K::Index, &[Clickhouse]),
-    ("ALL HYPOTHETICAL INDEXES", K::Index, &[Clickhouse]),
-    ("ROW POLICY", K::Policy, &[Clickhouse]),
-    ("MASKING POLICY", K::MaskingPolicy, &[Clickhouse]),
-    ("POLICY", K::Policy, &[Postgresql, Clickhouse]),
-    ("QUOTA", K::Quota, &[Clickhouse]),
-    ("SETTINGS PROFILE", K::Profile, &[Clickhouse]),
-    ("PROFILE", K::Profile, &[Clickhouse]),
-    ("TOKEN", K::Token, &[Clickhouse]),
-    ("NAMED COLLECTION", K::NamedCollection, &[Clickhouse]),
-    ("WORKLOAD", K::Workload, &[Clickhouse]),
-    ("RESOURCE", K::Resource, &[Clickhouse]),
-    ("HANDLER", K::Handler, &[Clickhouse]),
+    ("MATERIALIZED VIEW", K::MaterializedView, &[MySql, PostgreSql, DuckDb, ClickHouse]),
+    ("LIVE VIEW", K::View, &[ClickHouse]),
+    ("WINDOW VIEW", K::View, &[ClickHouse]),
+    ("DICTIONARY", K::Dictionary, &[ClickHouse]),
+    ("HYPOTHETICAL INDEX", K::Index, &[ClickHouse]),
+    ("ALL HYPOTHETICAL INDEXES", K::Index, &[ClickHouse]),
+    ("ROW POLICY", K::Policy, &[ClickHouse]),
+    ("MASKING POLICY", K::MaskingPolicy, &[ClickHouse]),
+    ("POLICY", K::Policy, &[PostgreSql, ClickHouse]),
+    ("QUOTA", K::Quota, &[ClickHouse]),
+    ("SETTINGS PROFILE", K::Profile, &[ClickHouse]),
+    ("PROFILE", K::Profile, &[ClickHouse]),
+    ("TOKEN", K::Token, &[ClickHouse]),
+    ("NAMED COLLECTION", K::NamedCollection, &[ClickHouse]),
+    ("WORKLOAD", K::Workload, &[ClickHouse]),
+    ("RESOURCE", K::Resource, &[ClickHouse]),
+    ("HANDLER", K::Handler, &[ClickHouse]),
     ("VIRTUAL TABLE", K::VirtualTable, &[Sqlite]),
-    ("MACRO TABLE", K::Macro, &[Duckdb]),
-    ("MACRO", K::Macro, &[Duckdb]),
-    ("SECRET", K::Secret, &[Duckdb]),
-    ("TYPE", K::Type, &[Postgresql, Duckdb]),
-    ("COLUMN", K::Column, &[Postgresql, Duckdb]),
-    ("GROUP", K::Role, &[Postgresql]),
-    ("EXTENSION", K::Extension, &[Postgresql]),
-    ("FOREIGN TABLE", K::ForeignTable, &[Postgresql]),
-    ("FOREIGN DATA WRAPPER", K::ForeignDataWrapper, &[Postgresql]),
-    ("DOMAIN", K::Domain, &[Postgresql]),
-    ("AGGREGATE", K::Aggregate, &[Postgresql]),
-    ("ROUTINE", K::Routine, &[Postgresql]),
-    ("RULE", K::Rule, &[Postgresql]),
-    ("STATISTICS", K::Statistics, &[Postgresql]),
-    ("PUBLICATION", K::Publication, &[Postgresql]),
-    ("SUBSCRIPTION", K::Subscription, &[Postgresql]),
-    ("PROPERTY GRAPH", K::PropertyGraph, &[Postgresql, Duckdb]),
-    ("LANGUAGE", K::Language, &[Postgresql]),
-    ("PROCEDURAL LANGUAGE", K::Language, &[Postgresql]),
-    ("ACCESS METHOD", K::AccessMethod, &[Postgresql]),
-    ("COLLATION", K::Collation, &[Postgresql]),
-    ("CONVERSION", K::Conversion, &[Postgresql]),
-    ("CONSTRAINT", K::Constraint, &[Postgresql]),
-    ("CAST", K::Cast, &[Postgresql]),
-    ("TRANSFORM", K::Transform, &[Postgresql]),
-    ("OPERATOR CLASS", K::OperatorClass, &[Postgresql]),
-    ("OPERATOR FAMILY", K::OperatorFamily, &[Postgresql]),
-    ("OPERATOR", K::Operator, &[Postgresql]),
-    ("LARGE OBJECT", K::LargeObject, &[Postgresql]),
-    ("TEXT SEARCH CONFIGURATION", K::TextSearch, &[Postgresql]),
-    ("TEXT SEARCH DICTIONARY", K::TextSearch, &[Postgresql]),
-    ("TEXT SEARCH PARSER", K::TextSearch, &[Postgresql]),
-    ("TEXT SEARCH TEMPLATE", K::TextSearch, &[Postgresql]),
-    ("DEFAULT PRIVILEGES", K::DefaultPrivileges, &[Postgresql]),
-    ("SYSTEM", K::System, &[Postgresql]),
+    ("MACRO TABLE", K::Macro, &[DuckDb]),
+    ("MACRO", K::Macro, &[DuckDb]),
+    ("SECRET", K::Secret, &[DuckDb]),
+    ("TYPE", K::Type, &[PostgreSql, DuckDb]),
+    ("COLUMN", K::Column, &[PostgreSql, DuckDb]),
+    ("GROUP", K::Role, &[PostgreSql]),
+    ("EXTENSION", K::Extension, &[PostgreSql]),
+    ("FOREIGN TABLE", K::ForeignTable, &[PostgreSql]),
+    ("FOREIGN DATA WRAPPER", K::ForeignDataWrapper, &[PostgreSql]),
+    ("DOMAIN", K::Domain, &[PostgreSql]),
+    ("AGGREGATE", K::Aggregate, &[PostgreSql]),
+    ("ROUTINE", K::Routine, &[PostgreSql]),
+    ("RULE", K::Rule, &[PostgreSql]),
+    ("STATISTICS", K::Statistics, &[PostgreSql]),
+    ("PUBLICATION", K::Publication, &[PostgreSql]),
+    ("SUBSCRIPTION", K::Subscription, &[PostgreSql]),
+    ("PROPERTY GRAPH", K::PropertyGraph, &[PostgreSql, DuckDb]),
+    ("LANGUAGE", K::Language, &[PostgreSql]),
+    ("PROCEDURAL LANGUAGE", K::Language, &[PostgreSql]),
+    ("ACCESS METHOD", K::AccessMethod, &[PostgreSql]),
+    ("COLLATION", K::Collation, &[PostgreSql]),
+    ("CONVERSION", K::Conversion, &[PostgreSql]),
+    ("CONSTRAINT", K::Constraint, &[PostgreSql]),
+    ("CAST", K::Cast, &[PostgreSql]),
+    ("TRANSFORM", K::Transform, &[PostgreSql]),
+    ("OPERATOR CLASS", K::OperatorClass, &[PostgreSql]),
+    ("OPERATOR FAMILY", K::OperatorFamily, &[PostgreSql]),
+    ("OPERATOR", K::Operator, &[PostgreSql]),
+    ("LARGE OBJECT", K::LargeObject, &[PostgreSql]),
+    ("TEXT SEARCH CONFIGURATION", K::TextSearch, &[PostgreSql]),
+    ("TEXT SEARCH DICTIONARY", K::TextSearch, &[PostgreSql]),
+    ("TEXT SEARCH PARSER", K::TextSearch, &[PostgreSql]),
+    ("TEXT SEARCH TEMPLATE", K::TextSearch, &[PostgreSql]),
+    ("DEFAULT PRIVILEGES", K::DefaultPrivileges, &[PostgreSql]),
+    ("SYSTEM", K::System, &[PostgreSql]),
 ];
 
 /// Words between the action and the kind, which change nothing in the tree.
@@ -154,15 +154,15 @@ const CONSTRAINTS: &[(&str, &[Engine])] = &[
     ("FOREIGN KEY", ANY),
     ("UNIQUE", ANY),
     ("CHECK", ANY),
-    ("LIKE", &[MySql, MariaDb, Postgresql]),
-    ("EXCLUDE", &[Postgresql]),
-    ("INDEX", &[MySql, MariaDb, Clickhouse]),
+    ("LIKE", &[MySql, MariaDb, PostgreSql]),
+    ("EXCLUDE", &[PostgreSql]),
+    ("INDEX", &[MySql, MariaDb, ClickHouse]),
     ("KEY", &[MySql, MariaDb]),
     ("FULLTEXT", &[MySql, MariaDb]),
     ("SPATIAL", &[MySql, MariaDb]),
     ("VECTOR", &[MariaDb]),
     ("PERIOD FOR", &[MySql, MariaDb]),
-    ("PROJECTION", &[Clickhouse]),
+    ("PROJECTION", &[ClickHouse]),
 ];
 
 impl Parser<'_> {
@@ -170,7 +170,7 @@ impl Parser<'_> {
     /// another statement.
     pub(super) fn object(&mut self) -> Option<StatementKind> {
         let start = self.at;
-        let clickhouse = self.engine == Clickhouse;
+        let clickhouse = self.engine == ClickHouse;
         let object = if self.accept("CREATE") {
             self.create(start)
         } else if self.accept("ALTER") {
@@ -183,7 +183,7 @@ impl Parser<'_> {
             self.rename()
         } else if self.accept("COMMENT ON") {
             self.comment()
-        } else if self.engine == Postgresql && self.accept("SECURITY LABEL") {
+        } else if self.engine == PostgreSql && self.accept("SECURITY LABEL") {
             // `FOR provider`; a label changes its object as a comment does.
             self.skip_until(|parser| parser.is_word(0, "ON"));
             self.expect("ON");
@@ -273,7 +273,7 @@ impl Parser<'_> {
         if matches!(kind, K::User | K::Role) {
             return self.account();
         }
-        if matches!(self.kind(0), Some(TokenKind::String(_))) && self.engine != Postgresql {
+        if matches!(self.kind(0), Some(TokenKind::String(_))) && self.engine != PostgreSql {
             let span = self.here();
             let value = self.string_value(0);
             self.at += 1;
@@ -372,8 +372,8 @@ impl Parser<'_> {
         let mut object = self.header(Action::Create)?;
         object.conditional = self.conditional();
         // `CREATE USER OR REPLACE u` of ClickHouse.
-        object.replace |= self.engine == Clickhouse && self.accept("OR REPLACE");
-        if self.engine == Clickhouse && !object.conditional {
+        object.replace |= self.engine == ClickHouse && self.accept("OR REPLACE");
+        if self.engine == ClickHouse && !object.conditional {
             object.conditional = self.conditional();
         }
         self.created_name(&mut object);
@@ -401,7 +401,7 @@ impl Parser<'_> {
             }
             K::Rule => self.create_rule(&mut object),
             K::Package => self.create_package(&mut object),
-            K::Schema if self.engine == Postgresql => {
+            K::Schema if self.engine == PostgreSql => {
                 self.options();
                 while self.is_any(0, &["CREATE", "GRANT"]) {
                     let element = self.statement();
@@ -466,7 +466,7 @@ impl Parser<'_> {
 
     /// `ON CLUSTER c` (ClickHouse).
     fn on_cluster(&mut self) {
-        if self.engine == Clickhouse && self.accept("ON CLUSTER") {
+        if self.engine == ClickHouse && self.accept("ON CLUSTER") {
             self.string_or_name();
         }
     }
@@ -476,7 +476,7 @@ impl Parser<'_> {
     fn options(&mut self) {
         self.skip_until(|parser| {
             parser.is_symbol(0, ";")
-                || parser.engine == Postgresql && parser.is_any(0, &["CREATE", "GRANT"])
+                || parser.engine == PostgreSql && parser.is_any(0, &["CREATE", "GRANT"])
                 || parser.are_words(0, "PARALLEL WITH")
         });
     }
@@ -489,10 +489,10 @@ impl Parser<'_> {
                 || parser.is_word(0, "WITH") && parser.is_word(2, "AS")
                 || parser.is_symbol(0, "(") && parser.parenthesis_opens_query(0)
                 || parser.are_words(0, "PARALLEL WITH")
-                || parser.engine == Postgresql && parser.is_any(0, &["CREATE", "GRANT"])
+                || parser.engine == PostgreSql && parser.is_any(0, &["CREATE", "GRANT"])
         });
         // `CREATE TABLE t AS u ENGINE = Memory` of ClickHouse.
-        if self.engine == Clickhouse && self.is_word(0, "AS") && !self.starts_query_at(1) {
+        if self.engine == ClickHouse && self.is_word(0, "AS") && !self.starts_query_at(1) {
             self.pass(1);
             self.name();
             self.skip_parentheses();
@@ -506,7 +506,7 @@ impl Parser<'_> {
                 span: self.span_from(start),
                 kind: StatementKind::Query(Box::new(query)),
             });
-        } else if self.engine == Postgresql && self.is_word(0, "EXECUTE") {
+        } else if self.engine == PostgreSql && self.is_word(0, "EXECUTE") {
             let statement = self.statement();
             object.body.push(statement);
         }
@@ -516,11 +516,11 @@ impl Parser<'_> {
 
     fn create_table(&mut self, object: &mut Object) {
         // `CREATE TABLE p PARTITION OF t`, `CREATE TABLE t OF type`.
-        if self.accept("PARTITION OF") || self.engine == Postgresql && self.accept("OF") {
+        if self.accept("PARTITION OF") || self.engine == PostgreSql && self.accept("OF") {
             self.name();
         }
         // `CREATE TABLE t FROM 'path' (...)`, `UUID 'x'` (ClickHouse).
-        if self.engine == Clickhouse {
+        if self.engine == ClickHouse {
             self.skip_until(|parser| {
                 parser.is_symbol(0, "(")
                     || !parser.is_any(0, &["FROM", "UUID"])
@@ -567,7 +567,7 @@ impl Parser<'_> {
                     && (reserved
                         || words.contains(' ')
                         || self.is_symbol(1, "(")
-                        || self.engine == Clickhouse && self.kind(2) != Some(TokenKind::Symbol))
+                        || self.engine == ClickHouse && self.kind(2) != Some(TokenKind::Symbol))
             })
             .map(|&(words, _)| words)
     }
@@ -627,7 +627,7 @@ impl Parser<'_> {
 
     fn create_view(&mut self, object: &mut Object) {
         self.options_and_query(object);
-        if object.body.is_empty() && self.engine != Clickhouse {
+        if object.body.is_empty() && self.engine != ClickHouse {
             self.expected("AS");
         }
     }
@@ -653,7 +653,7 @@ impl Parser<'_> {
                 parser.parenthesized(Self::index_column)
             });
             object.extras.push(columns);
-        } else if self.engine != Clickhouse {
+        } else if self.engine != ClickHouse {
             self.expected("(");
         }
         self.skip_until(|parser| {
@@ -721,7 +721,7 @@ impl Parser<'_> {
                     self.skip_rest();
                 }
             }
-            Duckdb | Clickhouse => {
+            DuckDb | ClickHouse => {
                 self.expect("AS");
                 if self.accept("TABLE") {
                     let statement = self.statement();
@@ -750,7 +750,7 @@ impl Parser<'_> {
     fn routine_statements(&mut self, object: &mut Object) {
         while !self.is_word(0, "END") && !self.at_end() {
             let at = self.at;
-            if self.engine == Postgresql && self.accept("RETURN") {
+            if self.engine == PostgreSql && self.accept("RETURN") {
                 let value = self.extra(at, "RETURN", |parser| vec![parser.expression()]);
                 object.extras.push(value);
             } else {
@@ -896,8 +896,8 @@ impl Parser<'_> {
         }
         match object.object {
             K::Table | K::ForeignTable => self.alter_commands(&mut object),
-            K::View | K::MaterializedView if self.engine != Postgresql => {
-                if self.engine == Clickhouse {
+            K::View | K::MaterializedView if self.engine != PostgreSql => {
+                if self.engine == ClickHouse {
                     self.alter_commands(&mut object);
                 } else {
                     self.options_and_query(&mut object);
@@ -931,18 +931,18 @@ impl Parser<'_> {
     fn alter_commands(&mut self, object: &mut Object) {
         loop {
             // ClickHouse takes each command between parentheses.
-            let nested = self.engine == Clickhouse && self.accept_symbol("(");
+            let nested = self.engine == ClickHouse && self.accept_symbol("(");
             let start = self.at;
             let name = ALTER_COMMANDS
                 .iter()
                 .find(|word| self.is_word(0, word))
                 .copied();
             let extra = match name {
-                Some("UPDATE") if self.engine == Clickhouse => {
+                Some("UPDATE") if self.engine == ClickHouse => {
                     self.pass(1);
                     self.extra(start, "UPDATE", Self::mutation)
                 }
-                Some("DELETE") if self.engine == Clickhouse => {
+                Some("DELETE") if self.engine == ClickHouse => {
                     self.pass(1);
                     self.extra(start, "DELETE", |parser| parser.mutation_filter(Vec::new()))
                 }
@@ -1083,7 +1083,7 @@ impl Parser<'_> {
         if self.engine == Sqlite {
             return None;
         }
-        let clickhouse = self.engine == Clickhouse;
+        let clickhouse = self.engine == ClickHouse;
         let mut object = Self::bare_object(Action::Truncate, K::Table);
         let tables = clickhouse
             .then(|| self.extra_words(&["ALL TABLES FROM", "TABLES FROM"]))

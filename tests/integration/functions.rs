@@ -2,7 +2,7 @@
 
 use solast::{Dialect, Engine, Script, WarningKind, WriteOptions, Written};
 
-use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
+use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
 use WarningKind::{
     CountsBytes, DifferentValue, PositionCase, SubstringBounds, TrimCharacters, UnknownFunction,
 };
@@ -38,8 +38,8 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
             "substr(a, 3, 5)",
             "substring(a from 3 for 5)",
         ),
-        (MySql, Postgresql, "SUBSTR(a FROM 3)", "SUBSTRING(a FROM 3)"),
-        (MySql, Clickhouse, "MID(a, 3, 5)", "substringUTF8(a, 3, 5)"),
+        (MySql, PostgreSql, "SUBSTR(a FROM 3)", "SUBSTRING(a FROM 3)"),
+        (MySql, ClickHouse, "MID(a, 3, 5)", "substringUTF8(a, 3, 5)"),
         (
             MySql,
             Sqlite,
@@ -47,68 +47,68 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
             "substring(a, 3, 5)",
         ),
         (
-            Postgresql,
+            PostgreSql,
             MySql,
             "SUBSTRING(a FOR 5)",
             "SUBSTRING(a FROM 1 FOR 5)",
         ),
         (
-            Postgresql,
-            Duckdb,
+            PostgreSql,
+            DuckDb,
             "SUBSTRING(a FOR 5 FROM 3)",
             "SUBSTRING(a FROM 3 FOR 5)",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "TRIM('x' FROM a)",
             "TRIM(BOTH 'x' FROM a)",
         ),
-        (MySql, Postgresql, "LTRIM(a)", "TRIM(LEADING FROM a)"),
-        (MySql, Clickhouse, "TRIM(LEADING FROM a)", "LTRIM(a)"),
+        (MySql, PostgreSql, "LTRIM(a)", "TRIM(LEADING FROM a)"),
+        (MySql, ClickHouse, "TRIM(LEADING FROM a)", "LTRIM(a)"),
         (MySql, Sqlite, "TRIM(BOTH 'x' FROM a)", "TRIM(a, 'x')"),
         (MySql, Sqlite, "TRIM(TRAILING 'x' FROM a)", "RTRIM(a, 'x')"),
         (Sqlite, MySql, "LTRIM(a, 'x')", "TRIM(LEADING 'x' FROM a)"),
-        (Postgresql, MySql, "BTRIM(a, 'x')", "TRIM(BOTH 'x' FROM a)"),
+        (PostgreSql, MySql, "BTRIM(a, 'x')", "TRIM(BOTH 'x' FROM a)"),
         (
-            Postgresql,
+            PostgreSql,
             MySql,
             "TRIM(BOTH a, 'x')",
             "TRIM(BOTH 'x' FROM a)",
         ),
         (MySql, Sqlite, "TRIM(a)", "TRIM(a)"),
         (MySql, Sqlite, "POSITION('x' IN a)", "INSTR(a, 'x')"),
-        (MySql, Postgresql, "locate('x', a)", "position('x' in a)"),
-        (Sqlite, Postgresql, "INSTR(a, 'x')", "POSITION('x' IN a)"),
-        (Clickhouse, MySql, "position(a, 'x')", "position('x' in a)"),
+        (MySql, PostgreSql, "locate('x', a)", "position('x' in a)"),
+        (Sqlite, PostgreSql, "INSTR(a, 'x')", "POSITION('x' IN a)"),
+        (ClickHouse, MySql, "position(a, 'x')", "position('x' in a)"),
         (
-            Clickhouse,
+            ClickHouse,
             MySql,
             "toStartOfMonth(a)",
             "CAST(DATE_FORMAT(a, '%Y-%m-01') AS DATE)",
         ),
         (
-            Clickhouse,
-            Postgresql,
+            ClickHouse,
+            PostgreSql,
             "toStartOfMonth(a)",
             "CAST(date_trunc('month', a) AS DATE)",
         ),
         (
-            Clickhouse,
+            ClickHouse,
             Sqlite,
             "toStartOfMonth(a)",
             "date(a, 'start of month')",
         ),
         (
-            Clickhouse,
-            Clickhouse,
+            ClickHouse,
+            ClickHouse,
             "toStartOfMonth(a)",
             "toStartOfMonth(a)",
         ),
         // `IN` is an operator too.
         (
             Sqlite,
-            Postgresql,
+            PostgreSql,
             "INSTR(a, b = c)",
             "POSITION((b = c) IN a)",
         ),
@@ -121,33 +121,33 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
 #[test]
 fn gives_a_function_its_name_in_the_target() {
     for (from, to, call, expected) in [
-        (MySql, Postgresql, "LENGTH(a)", "OCTET_LENGTH(a)"),
-        (Postgresql, MySql, "length(a)", "char_length(a)"),
-        (Postgresql, Clickhouse, "length(a)", "lengthUTF8(a)"),
-        (Clickhouse, MySql, "lengthUTF8(a)", "CHAR_LENGTH(a)"),
-        (MySql, Postgresql, "LOG(a)", "LN(a)"),
-        (Postgresql, MySql, "LOG(a)", "LOG10(a)"),
+        (MySql, PostgreSql, "LENGTH(a)", "OCTET_LENGTH(a)"),
+        (PostgreSql, MySql, "length(a)", "char_length(a)"),
+        (PostgreSql, ClickHouse, "length(a)", "lengthUTF8(a)"),
+        (ClickHouse, MySql, "lengthUTF8(a)", "CHAR_LENGTH(a)"),
+        (MySql, PostgreSql, "LOG(a)", "LN(a)"),
+        (PostgreSql, MySql, "LOG(a)", "LOG10(a)"),
         // Its base first, in both.
-        (Postgresql, MySql, "LOG(2, a)", "LOG(2, a)"),
+        (PostgreSql, MySql, "LOG(2, a)", "LOG(2, a)"),
         (
             MySql,
-            Clickhouse,
+            ClickHouse,
             "UPPER(LEFT(a, 2))",
             "upperUTF8(leftUTF8(a, 2))",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "STDDEV(DISTINCT a), STDDEV(a) OVER (PARTITION BY b)",
             "STDDEV_POP(DISTINCT a), STDDEV_POP(a) OVER (PARTITION BY b)",
         ),
-        (Postgresql, MySql, "VARIANCE(a)", "VAR_SAMP(a)"),
+        (PostgreSql, MySql, "VARIANCE(a)", "VAR_SAMP(a)"),
         (MySql, MySql, "UCASE(a)", "UPPER(a)"),
         // In a call written another way.
         (MySql, Sqlite, "LOCATE(LOG(a), b)", "INSTR(b, LN(a))"),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "LENGTH(SUBSTR(a, 2))",
             "OCTET_LENGTH(SUBSTRING(a FROM 2))",
         ),
@@ -166,32 +166,32 @@ fn gives_a_function_its_name_in_the_target() {
 #[test]
 fn writes_a_function_with_others() {
     for (from, to, call, expected) in [
-        (MySql, Clickhouse, "LOCATE('x', a)", "positionUTF8(a, 'x')"),
+        (MySql, ClickHouse, "LOCATE('x', a)", "positionUTF8(a, 'x')"),
         (
             MySql,
-            Clickhouse,
+            ClickHouse,
             "trim(LEADING 'é' FROM a)",
             "replaceRegexpAll(a, '^[é]+', '')",
         ),
         (
-            Postgresql,
-            Clickhouse,
+            PostgreSql,
+            ClickHouse,
             r"BTRIM(a, 'é]\')",
             r"replaceRegexpAll(a, '^[é\\]\\\\]+|[é\\]\\\\]+$', '')",
         ),
-        (MySql, Duckdb, "DAYOFWEEK(a)", "(dayofweek(a) + 1)"),
+        (MySql, DuckDb, "DAYOFWEEK(a)", "(dayofweek(a) + 1)"),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "WEEKDAY(a)",
             "(CAST(EXTRACT(ISODOW FROM a) AS INTEGER) - 1)",
         ),
-        (MySql, Clickhouse, "DAYOFWEEK(a)", "toDayOfWeek(a, 3)"),
-        (Clickhouse, MySql, "toDayOfWeek(a, 1)", "WEEKDAY(a)"),
-        (Postgresql, Clickhouse, "md5(a)", "lower(hex(MD5(a)))"),
+        (MySql, ClickHouse, "DAYOFWEEK(a)", "toDayOfWeek(a, 3)"),
+        (ClickHouse, MySql, "toDayOfWeek(a, 1)", "WEEKDAY(a)"),
+        (PostgreSql, ClickHouse, "md5(a)", "lower(hex(MD5(a)))"),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SHA2(a, 256)",
             "ENCODE(SHA256(CONVERT_TO(a, 'UTF8')), 'hex')",
         ),
@@ -206,32 +206,32 @@ fn tells_a_function_of_one_name_and_two_values() {
     for (from, to, call, expected) in [
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "CONCAT(a, b)",
             Some("CONCAT(1, NULL) gives NULL in MySQL and 1 in PostgreSQL"),
         ),
         // More arguments than the calls tried.
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "CONCAT(a, b, c, d)",
             Some("CONCAT('-', 'a', NULL) gives NULL in MySQL and -a in PostgreSQL"),
         ),
-        (MySql, Postgresql, "CONCAT('a', 'b')", None),
+        (MySql, PostgreSql, "CONCAT('a', 'b')", None),
         (MySql, MariaDb, "CONCAT(a, b)", None),
         (
-            Postgresql,
-            Clickhouse,
+            PostgreSql,
+            ClickHouse,
             "ROUND(a)",
             Some("ROUND(2.5) gives 3 in PostgreSQL and 2 in ClickHouse"),
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "LEFT(a, b)",
             Some("LEFT('abc', -1) gives an empty string in MySQL and ab in PostgreSQL"),
         ),
-        (MySql, Postgresql, "LEFT(a, 2)", None),
+        (MySql, PostgreSql, "LEFT(a, 2)", None),
         (
             MySql,
             Sqlite,
@@ -262,20 +262,20 @@ fn writes_a_call_in_a_call() {
             "TRIM(SUBSTRING(`a b`, INSTR(c, '-')), 'x')",
         ),
         (
-            Postgresql,
+            PostgreSql,
             MySql,
             "SUBSTR(a::char, POSITION('x' IN \"b\"), 2)",
             "SUBSTRING(CAST(a AS char) FROM POSITION('x' IN `b`) FOR 2)",
         ),
         (
-            Clickhouse,
-            Duckdb,
+            ClickHouse,
+            DuckDb,
             "substring(toStartOfMonth(a), 1, 4)",
             "substring(CAST(date_trunc('month', a) AS DATE) from 1 for 4)",
         ),
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "SUBSTR((SELECT SUBSTR(b, 2) FROM u), 3)",
             "SUBSTRING((SELECT SUBSTRING(b FROM 2) FROM u) FROM 3)",
         ),
@@ -289,7 +289,7 @@ fn writes_a_call_in_a_call() {
 fn keeps_the_comments_of_a_call() {
     for (to, call, expected) in [
         (
-            Postgresql,
+            PostgreSql,
             "SUBSTR(/* a */ a /* b */, 3 # c\n)",
             "SUBSTRING(/* a */ a /* b */ FROM 3 -- c\n)",
         ),
@@ -331,7 +331,7 @@ fn follows_the_options() {
         ),
         // PostgreSQL reads no `FROM` in `SUBSTR`.
         (
-            Postgresql,
+            PostgreSql,
             "SUBSTR(a, 3)",
             "SUBSTRING(a FROM 3)",
             "SUBSTRING(a, 3)",
@@ -339,7 +339,7 @@ fn follows_the_options() {
             "SUBSTR(a, 3)",
         ),
         (
-            Postgresql,
+            PostgreSql,
             "SUBSTR(a FROM 3)",
             "SUBSTRING(a FROM 3)",
             "SUBSTRING(a, 3)",
@@ -380,33 +380,33 @@ fn warns_of_another_value() {
     for (from, to, call, expected) in [
         (
             MySql,
-            Postgresql,
+            PostgreSql,
             "TRIM(BOTH 'xy' FROM a)",
             &[TrimCharacters][..],
         ),
-        (MySql, Postgresql, "TRIM(BOTH b FROM a)", &[TrimCharacters]),
-        (MySql, Postgresql, "TRIM(BOTH 'é' FROM a)", &[]),
+        (MySql, PostgreSql, "TRIM(BOTH b FROM a)", &[TrimCharacters]),
+        (MySql, PostgreSql, "TRIM(BOTH 'é' FROM a)", &[]),
         (MySql, MariaDb, "TRIM(BOTH 'xy' FROM a)", &[]),
-        (Postgresql, Clickhouse, "TRIM(BOTH 'x' FROM a)", &[]),
-        (Postgresql, Clickhouse, "TRIM(BOTH 'é' FROM a)", &[]),
+        (PostgreSql, ClickHouse, "TRIM(BOTH 'x' FROM a)", &[]),
+        (PostgreSql, ClickHouse, "TRIM(BOTH 'é' FROM a)", &[]),
         (
-            Clickhouse,
-            Postgresql,
+            ClickHouse,
+            PostgreSql,
             "TRIM(BOTH 'é' FROM a)",
             &[CountsBytes],
         ),
-        (Postgresql, Sqlite, "TRIM(BOTH 'xy' FROM a)", &[]),
-        (MySql, Postgresql, "SUBSTRING(a, 3, 5)", &[]),
-        (MySql, Postgresql, "SUBSTRING(a, -3)", &[SubstringBounds]),
-        (MySql, Postgresql, "SUBSTRING(a, b)", &[SubstringBounds]),
-        (MySql, Postgresql, "SUBSTRING(a, 1, b)", &[SubstringBounds]),
-        (MySql, Clickhouse, "SUBSTRING(a, -3)", &[]),
-        (Clickhouse, MySql, "SUBSTRING(a, 3)", &[CountsBytes]),
-        (Clickhouse, MySql, "substringUTF8(a, 3)", &[]),
-        (Sqlite, Duckdb, "SUBSTRING(a, b, c)", &[]),
-        (MySql, Postgresql, "POSITION('x' IN a)", &[PositionCase]),
-        (MySql, Postgresql, "POSITION(',' IN a)", &[]),
-        (Postgresql, Clickhouse, "POSITION('x' IN a)", &[]),
+        (PostgreSql, Sqlite, "TRIM(BOTH 'xy' FROM a)", &[]),
+        (MySql, PostgreSql, "SUBSTRING(a, 3, 5)", &[]),
+        (MySql, PostgreSql, "SUBSTRING(a, -3)", &[SubstringBounds]),
+        (MySql, PostgreSql, "SUBSTRING(a, b)", &[SubstringBounds]),
+        (MySql, PostgreSql, "SUBSTRING(a, 1, b)", &[SubstringBounds]),
+        (MySql, ClickHouse, "SUBSTRING(a, -3)", &[]),
+        (ClickHouse, MySql, "SUBSTRING(a, 3)", &[CountsBytes]),
+        (ClickHouse, MySql, "substringUTF8(a, 3)", &[]),
+        (Sqlite, DuckDb, "SUBSTRING(a, b, c)", &[]),
+        (MySql, PostgreSql, "POSITION('x' IN a)", &[PositionCase]),
+        (MySql, PostgreSql, "POSITION(',' IN a)", &[]),
+        (PostgreSql, ClickHouse, "POSITION('x' IN a)", &[]),
     ] {
         let warnings = write(from, to, call, DEFAULT).unwrap().warnings;
         let kinds: Vec<WarningKind> = warnings.iter().map(|warning| warning.kind).collect();
@@ -423,17 +423,17 @@ fn warns_of_another_value() {
 #[test]
 fn tells_a_function_that_the_target_may_not_have() {
     for (from, to, call, known) in [
-        (Clickhouse, MySql, "cityHash64(a)", false),
-        (MySql, Postgresql, "my_function(a)", false),
-        (MySql, Postgresql, "IFNULL(a, b)", false),
+        (ClickHouse, MySql, "cityHash64(a)", false),
+        (MySql, PostgreSql, "my_function(a)", false),
+        (MySql, PostgreSql, "IFNULL(a, b)", false),
         (MySql, Sqlite, "IFNULL(a, b)", true),
         // Words of the grammars, in no list of a server.
-        (MySql, Postgresql, "COALESCE(a, b), CURRENT_DATE", true),
-        (Postgresql, Duckdb, "EXTRACT(YEAR FROM a), count(*)", true),
-        (MySql, Clickhouse, "UPPER(a), CONCAT(a, b)", true),
-        (MySql, Postgresql, "SHA1(a)", false),
+        (MySql, PostgreSql, "COALESCE(a, b), CURRENT_DATE", true),
+        (PostgreSql, DuckDb, "EXTRACT(YEAR FROM a), count(*)", true),
+        (MySql, ClickHouse, "UPPER(a), CONCAT(a, b)", true),
+        (MySql, PostgreSql, "SHA1(a)", false),
         // The case counts there.
-        (Duckdb, Clickhouse, "tostring(a)", false),
+        (DuckDb, ClickHouse, "tostring(a)", false),
         // Its own engine: nothing to tell.
         (MySql, MySql, "my_function(a)", true),
     ] {
@@ -474,15 +474,15 @@ fn knows_the_common_functions_everywhere() {
 fn refuses_a_call_without_an_equal() {
     for (from, to, call) in [
         // Constant characters alone.
-        (MySql, Clickhouse, "TRIM(BOTH b FROM a)"),
+        (MySql, ClickHouse, "TRIM(BOTH b FROM a)"),
         // A regular expression.
-        (Postgresql, MySql, "SUBSTRING(a FROM 'x.')"),
-        (Postgresql, MySql, "SUBSTRING(a, 'x.')"),
-        (Clickhouse, Postgresql, "position(a, 'x', 3)"),
-        (MySql, Postgresql, "CONVERT(a USING utf8mb4)"),
-        (Postgresql, MySql, "OVERLAY(a PLACING 'x' FROM 2)"),
+        (PostgreSql, MySql, "SUBSTRING(a FROM 'x.')"),
+        (PostgreSql, MySql, "SUBSTRING(a, 'x.')"),
+        (ClickHouse, PostgreSql, "position(a, 'x', 3)"),
+        (MySql, PostgreSql, "CONVERT(a USING utf8mb4)"),
+        (PostgreSql, MySql, "OVERLAY(a PLACING 'x' FROM 2)"),
         // Not a call of PostgreSQL.
-        (Postgresql, MySql, "SUBSTR(a FROM 3)"),
+        (PostgreSql, MySql, "SUBSTR(a FROM 3)"),
     ] {
         assert_eq!(
             written(from, to, call, DEFAULT),
@@ -507,7 +507,7 @@ fn follows_the_version_of_the_target() {
 fn tells_where_a_written_argument_comes_from() {
     let text = "SELECT SUBSTR(yaer, 3) FROM t";
     let script = Script::new(text, Dialect::latest(MySql));
-    let target = Dialect::latest(Postgresql);
+    let target = Dialect::latest(PostgreSql);
     let written = script.write_for(target, DEFAULT).unwrap();
     let at = written.text.find("yaer").unwrap();
     assert_eq!(written.origin(at), text.find("yaer").unwrap());

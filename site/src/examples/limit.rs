@@ -3,7 +3,7 @@ use solast::{Dialect, Edit, Engine, Script};
 
 fn main() {
     let text = "select title from book -- the whole shelf";
-    let script = Script::new(text, Dialect::latest(Engine::Postgresql));
+    let script = Script::new(text, Dialect::latest(Engine::PostgreSql));
     let statements = script.statements();
 
     if let StatementKind::Query(query) = &statements[0].tree.kind {

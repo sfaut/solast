@@ -213,7 +213,7 @@ impl Edited {
 pub(crate) fn quote_name(engine: Engine, name: &str) -> String {
     let quote = if engine.is_mysql_family() { '`' } else { '"' };
     let doubled: String = [quote, quote].iter().collect();
-    let name = if engine == Engine::Clickhouse {
+    let name = if engine == Engine::ClickHouse {
         name.replace('\\', "\\\\")
     } else {
         name.to_string()
