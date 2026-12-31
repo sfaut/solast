@@ -22,6 +22,10 @@ The three options are `canonical` and `verbose`, on by default, and `strict`, of
 
 <Written from="mysql" text="SELECT SUBSTR(title, 3), LTRIM(title), LOCATE('-', title) FROM book" />
 
+A function that the target does not have is written with those that it has.
+
+<Written from="clickhouse" text="SELECT toStartOfMonth(due) FROM loan" />
+
 ## Warnings
 
 The same call does not always give the same value. What may differ is told, with its place, a `kind` to test and a `message` to show. It is up to you to accept the text or not; with `strict`, it is refused.

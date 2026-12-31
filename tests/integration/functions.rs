@@ -84,6 +84,30 @@ fn writes_the_canonical_form_as_the_target_spells_it() {
         (MySql, Postgresql, "locate('x', a)", "position('x' in a)"),
         (Sqlite, Postgresql, "INSTR(a, 'x')", "POSITION('x' IN a)"),
         (Clickhouse, MySql, "position(a, 'x')", "position('x' in a)"),
+        (
+            Clickhouse,
+            MySql,
+            "toStartOfMonth(a)",
+            "CAST(DATE_FORMAT(a, '%Y-%m-01') AS DATE)",
+        ),
+        (
+            Clickhouse,
+            Postgresql,
+            "toStartOfMonth(a)",
+            "CAST(date_trunc('month', a) AS DATE)",
+        ),
+        (
+            Clickhouse,
+            Sqlite,
+            "toStartOfMonth(a)",
+            "date(a, 'start of month')",
+        ),
+        (
+            Clickhouse,
+            Clickhouse,
+            "toStartOfMonth(a)",
+            "toStartOfMonth(a)",
+        ),
         // `IN` is an operator too.
         (
             Sqlite,
@@ -111,6 +135,12 @@ fn writes_a_call_in_a_call() {
             MySql,
             "SUBSTR(a::char, POSITION('x' IN \"b\"), 2)",
             "SUBSTRING(CAST(a AS char) FROM POSITION('x' IN `b`) FOR 2)",
+        ),
+        (
+            Clickhouse,
+            Duckdb,
+            "substring(toStartOfMonth(a), 1, 4)",
+            "substring(CAST(date_trunc('month', a) AS DATE) from 1 for 4)",
         ),
         (
             MySql,

@@ -35,6 +35,8 @@ pub(crate) enum Call<'a> {
     },
     /// `POSITION(searched IN value)`.
     Position { searched: &'a Expr, value: &'a Expr },
+    /// `toStartOfMonth(value)` of ClickHouse: a date.
+    StartOfMonth { value: &'a Expr },
 }
 
 /// Side that `TRIM` cuts.
@@ -202,6 +204,14 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 value: values[0],
             })
         }
+        // Its name counts with its case there.
+        "TOSTARTOFMONTH"
+            if engine == Clickhouse
+                && words == [""]
+                && function.name.last().value == "toStartOfMonth" =>
+        {
+            Some(Call::StartOfMonth { value: values[0] })
+        }
         _ => None,
     }
 }
@@ -301,6 +311,16 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             }
             pieces
         }
+        Call::StartOfMonth { value } => {
+            let (before, after) = match engine {
+                Clickhouse => ("toStartOfMonth(", ")"),
+                // `DATE_FORMAT` gives a string.
+                MySql | MariaDb => ("CAST(DATE_FORMAT(", ", '%Y-%m-01') AS DATE)"),
+                Postgresql | Duckdb => ("CAST(date_trunc('month', ", ") AS DATE)"),
+                Sqlite => ("date(", ", 'start of month')"),
+            };
+            vec![Text(before), Argument(value), Text(after)]
+        }
     })
 }
 
@@ -382,6 +402,7 @@ pub(crate) fn differences(
                 ));
             }
         }
+        Call::StartOfMonth { .. } => {}
     }
     found
 }
