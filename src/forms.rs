@@ -8,11 +8,12 @@
 //! every text written for it from the reference files of the others.
 
 use crate::dialect::Engine;
+use crate::functions::argument_words;
 use crate::token::Span;
 use crate::tree::{
     BinaryOperator, Body, Delete, Expr, ExprKind, Function, InList, Insert, IsTest, JoinKind,
-    LikeOperator, LimitForm, Literal, LogicalOperator, Name, Node, OrderItem, Query, SetOperator,
-    Source, StatementKind, Table, TableKind, TypeArgument, UnaryOperator, Update, WindowReference,
+    LikeOperator, LimitForm, Literal, LogicalOperator, Node, OrderItem, Query, SetOperator, Source,
+    StatementKind, Table, TableKind, TypeArgument, UnaryOperator, Update, WindowReference,
 };
 
 use Engine::{Clickhouse, Duckdb, MariaDb, MySql, Postgresql, Sqlite};
@@ -72,9 +73,6 @@ const MYSQL_CASTS: &[&str] = &[
 const OWN_SYNTAX: &[&str] = &[
     "ARRAY", "COLUMNS", "CONVERT", "DATE_ADD", "DATE_SUB", "LASTVAL", "NEXTVAL", "SETVAL", "VALUES",
 ];
-
-/// Names of the function that cuts a string, `FROM` and `FOR` included.
-const SUBSTRINGS: &[&str] = &["SUBSTRING", "SUBSTR", "MID"];
 
 /// Functions that take `DISTINCT` in MySQL and MariaDB.
 const DISTINCT: &[&str] = &["AVG", "COUNT", "GROUP_CONCAT", "MAX", "MIN", "SUM"];
@@ -486,63 +484,23 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
     }
 }
 
-/// Words before the arguments of a function: `["BOTH", "FROM"]` for
-/// `TRIM(BOTH 'x' FROM a)`.
-pub(crate) fn argument_words(function: &Function) -> Vec<&str> {
-    function
-        .arguments
-        .iter()
-        .flat_map(|arguments| &arguments.list)
-        .map(|argument| argument.word.as_str())
-        .collect()
-}
-
-/// Is it `SUBSTRING(a FROM 3 FOR 5)`, that commas can write too, in the same
-/// order: `SUBSTRING(a, 3, 5)`?
-pub(crate) fn is_substring_by_words(function: &Function) -> bool {
-    SUBSTRINGS.iter().any(|name| function.name.is(name))
-        && matches!(
-            argument_words(function)[..],
-            ["", "FROM"] | ["", "FROM", "FOR"]
-        )
-}
-
-/// Does `engine` read `FROM` and `FOR` in the function `name`, one of
-/// `SUBSTRINGS`?
-pub(crate) fn has_substring_words(name: &Name, engine: Engine) -> bool {
-    engine.is_mysql_family() || name.is("SUBSTRING") && engine != Sqlite
-}
-
-/// Does `engine` read the words between the arguments, or can they be
-/// written another way there?
+/// Does `engine` read the words between the arguments? The functions of
+/// `functions.rs` have been written already: what comes here has a meaning
+/// that they do not know.
 fn has_words(function: &Function, name: &str, engine: Engine) -> bool {
     let words = argument_words(function);
-    if is_substring_by_words(function) {
-        // `SUBSTRING(a FROM 'x.')`: a regular expression in PostgreSQL alone.
-        let start = function.arguments.as_ref().map(|all| &all.list[1].value);
-        let pattern = start
-            .is_some_and(|start| matches!(start.kind, ExprKind::Literal(Literal::String { .. })));
-        return !pattern || engine == Postgresql;
-    }
     match (name, &words[..]) {
-        ("TRIM", ["BOTH" | "LEADING" | "TRAILING" | "", "FROM"]) => engine != Sqlite,
-        // `TRIM(LEADING FROM a)`.
-        ("TRIM", ["BOTH FROM" | "LEADING FROM" | "TRAILING FROM"]) => {
-            !matches!(engine, Sqlite | Clickhouse)
+        ("EXTRACT", ["", "FROM"]) => engine != Sqlite,
+        // `SUBSTRING(a, 'x.')`: a regular expression in PostgreSQL.
+        ("SUBSTRING", ["", "", ..]) => {
+            let start = function.arguments.as_ref().map(|all| &all.list[1].value);
+            let pattern = start.is_some_and(|start| {
+                matches!(start.kind, ExprKind::Literal(Literal::String { .. }))
+            });
+            !pattern || engine == Postgresql
         }
-        // `TRIM(BOTH a)`, `TRIM(BOTH a, 'x')`.
-        ("TRIM", ["BOTH" | "LEADING" | "TRAILING"] | ["BOTH" | "LEADING" | "TRAILING", ""]) => {
-            postgresql_like(engine)
-        }
-        // `TRIM(a, 'x')`.
-        ("TRIM", ["", "", ..]) => !matches!(engine, MySql | MariaDb | Clickhouse),
-        ("EXTRACT", ["", "FROM"]) | ("POSITION", ["", "IN"]) => engine != Sqlite,
-        // `POSITION(a, 'x')`: ClickHouse alone, the arguments in the other
-        // order.
+        // `POSITION(a, 'x', 3)` of ClickHouse.
         ("POSITION", ["", "", ..]) => engine == Clickhouse,
-        ("SUBSTRING", ["", "FOR"]) => postgresql_like(engine),
-        // DuckDB 1.4.4 reads it, 2.0.1 does not.
-        ("SUBSTRING", ["", "FOR", "FROM"]) => engine == Postgresql,
         ("CHAR", [values @ .., "USING"]) => {
             engine.is_mysql_family() && values.iter().all(|word| word.is_empty())
         }

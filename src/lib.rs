@@ -17,6 +17,7 @@ mod edit;
 mod effect;
 mod error;
 mod forms;
+mod functions;
 pub mod keywords;
 mod lexer;
 mod lexical;

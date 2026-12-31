@@ -6,15 +6,34 @@ description: Write a query for another engine, or know what it does not have.
 import Example from '../../components/Example.astro'
 import Written from '../../components/Written.astro'
 
-`write_for` gives the text for another dialect: the quotes, the operators, the casts, the limits and the words between arguments (`SUBSTRING(a FROM 3)`) take the spelling of the target.
+`write_for` gives the text for another dialect: the quotes, the operators, the casts and the limits take the spelling of the target.
 
 <Example file="write.rs" mark={['write_for']} />
 
-The new text is read again in the target. It must give the same tree, or it is refused.
+The new text is read again in the target. It must give the same tree, but for the functions written another way, or it is refused.
+
+## Functions
+
+`SUBSTRING`, `TRIM` and `POSITION` have many names and spellings. Each call takes its canonical form, then the spelling of the target.
+
+<Example file="functions.rs" mark={['WriteOptions', 'warnings']} />
+
+The three options are `canonical` and `verbose`, on by default, and `strict`, off. They count for the engine of the text too: with the first two off, a text written for its own engine stays as it is.
+
+<Written from="mysql" text="SELECT SUBSTR(title, 3), LTRIM(title), LOCATE('-', title) FROM book" />
+
+## Warnings
+
+The same call does not always give the same value. What may differ is told, with its place, a `kind` to test and a `message` to show. It is up to you to accept the text or not; with `strict`, it is refused.
+
+- `TrimCharacters`: `TRIM(BOTH 'xy' FROM a)` cuts the string `xy` in MySQL and MariaDB, and each `x` or `y` elsewhere.
+- `SubstringBounds`: a start under 1 or a length under 0, or that the text does not tell.
+- `PositionCase`: `POSITION` follows the collation in MySQL and MariaDB, often in any case.
+- `CountsBytes`: ClickHouse counts bytes, where the others count characters.
 
 ## What is refused
 
-A form that the target does not have is an error, with its place. It is never dropped, nor replaced by something close.
+A form that the target does not have is an error, with its place. It is never dropped, nor replaced by something close without a word.
 
 <Example file="refused.rs" mark={['unwrap_err()']} />
 
@@ -24,4 +43,4 @@ A form that the target does not have is an error, with its place. It is never dr
 
 ## What stays as it is
 
-The names of the functions and of the types are not translated: `IFNULL` stays `IFNULL`. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.
+The other functions and the types are not translated: `IFNULL` stays `IFNULL`. The engines also differ in ways that no spelling tells, as the order of the NULLs or the division of two integers. The writing is a base for a translation, and this part is yours.

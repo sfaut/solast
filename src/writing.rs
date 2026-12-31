@@ -2,16 +2,18 @@
 //! target spells them (`` `a` `` becomes `"a"`, `LIMIT 5, 10` becomes `LIMIT
 //! 10 OFFSET 5`).
 //!
-//! A form that the target does not have is an error, never replaced by
-//! another one, which is a decision of whoever translates: `forms.rs` says
-//! who has what. Then the new text, read in the target, must give the same
-//! tree (`outline`): a priority that differs, a word read another way are
-//! errors too. The comments, the case and the spaces stay.
+//! A form that the target does not have is an error: `forms.rs` says who has
+//! what. The functions of `functions.rs` take another spelling, with a
+//! warning when the servers may not give the same value. Then the new text,
+//! read in the target, must give the same tree (`outline`) around them: a
+//! priority that differs, a word read another way are errors too. The
+//! comments, the case and the spaces stay.
 
 use crate::dialect::{Dialect, Engine};
 use crate::edit::{Edit, Edited, quote_name};
-use crate::forms::{argument_words, has_substring_words, is_substring_by_words, missing};
-use crate::outline::outline;
+use crate::forms::missing;
+use crate::functions::{self, Piece};
+use crate::outline::{CALL, outline};
 use crate::script::Script;
 use crate::token::{Span, StringKind, Token, TokenKind};
 use crate::tree::{
@@ -85,6 +87,16 @@ pub enum WarningKind {
     /// The target does not have this form, or reads it another way: always an
     /// error.
     Unsupported,
+    /// `TRIM` with several characters: the whole string in MySQL and
+    /// MariaDB, each of its characters elsewhere.
+    TrimCharacters,
+    /// `SUBSTRING` from under 1, or on a length under 0, written so or not
+    /// known.
+    SubstringBounds,
+    /// `POSITION` in any case, in MySQL and MariaDB.
+    PositionCase,
+    /// `SUBSTRING`, `POSITION` and `TRIM` in bytes, in ClickHouse.
+    CountsBytes,
 }
 
 impl std::fmt::Display for Warning {
@@ -129,6 +141,8 @@ impl Script<'_> {
             source: self.dialect(),
             target,
             edit: Edit::new(self),
+            options,
+            calls: Vec::new(),
             unsupported: Vec::new(),
             warnings: Vec::new(),
         };
@@ -140,6 +154,13 @@ impl Script<'_> {
             }
             if other {
                 writer.statement(&statement.tree);
+            } else {
+                Node::Statement(&statement.tree).walk(&mut |node| {
+                    if let Node::Expr(expr) = node {
+                        writer.call(expr);
+                    }
+                    true
+                });
             }
         }
         if other {
@@ -153,9 +174,19 @@ impl Script<'_> {
         if options.strict && !warnings.is_empty() {
             return Err(warnings);
         }
+        // The calls within a call first: they go with its arguments.
+        let mut compared = writer.edit.clone();
+        for call in writer.calls.iter().rev() {
+            call.place(&mut writer.edit, self);
+            call.compared().place(&mut compared, self);
+        }
+        let calls: Vec<Span> = writer.calls.iter().map(|call| call.span).collect();
         let mut edited = writer.edit.finish();
-        let trees: Vec<&Statement> = statements.iter().map(|statement| &statement.tree).collect();
-        self.check(&edited, &trees, target)?;
+        let trees: Vec<_> = statements
+            .iter()
+            .map(|statement| outline(&statement.tree, &calls))
+            .collect();
+        self.check(&edited, &compared.finish(), &trees, target)?;
         Ok(Written {
             text: std::mem::take(&mut edited.text),
             warnings,
@@ -163,11 +194,13 @@ impl Script<'_> {
         })
     }
 
-    /// Reads the new text again: same trees, no error.
+    /// Reads the new text again: no error, and the same trees but for the
+    /// calls written another way, that `compared` holds under one name.
     fn check(
         &self,
         edited: &Edited,
-        trees: &[&Statement],
+        compared: &Edited,
+        trees: &[Vec<(String, Span)>],
         target: Dialect,
     ) -> Result<(), Vec<Warning>> {
         let written = Script::new(&edited.text, target);
@@ -186,8 +219,9 @@ impl Script<'_> {
             return Err(refused);
         }
         // The first node that reads another way.
-        for (before, after) in trees.iter().zip(&read) {
-            let (before, after) = (outline(before), outline(&after.tree));
+        let compared = Script::new(&compared.text, target);
+        for (before, after) in trees.iter().zip(&compared.statements()) {
+            let after = outline(&after.tree, &[]);
             let same = before
                 .iter()
                 .zip(&after)
@@ -211,12 +245,125 @@ fn unsupported(span: Span, text: &str, target: Dialect) -> Warning {
     }
 }
 
+/// A call to write another way.
+struct Rewritten<'a> {
+    span: Span,
+    pieces: Vec<Piece<'a>>,
+}
+
+impl<'a> Rewritten<'a> {
+    fn arguments(&self) -> impl Iterator<Item = &'a Expr> {
+        self.pieces.iter().filter_map(|piece| match piece {
+            Piece::Argument(argument) => Some(*argument),
+            Piece::Text(_) => None,
+        })
+    }
+
+    /// The same arguments under the name of `CALL`, in the order of the text.
+    fn compared(&self) -> Self {
+        let mut arguments: Vec<&Expr> = self.arguments().collect();
+        arguments.sort_by_key(|argument| argument.span.start);
+        let mut pieces = vec![Piece::Text(CALL), Piece::Text("(")];
+        for (index, argument) in arguments.into_iter().enumerate() {
+            if index > 0 {
+                pieces.push(Piece::Text(", "));
+            }
+            pieces.push(Piece::Argument(argument));
+        }
+        pieces.push(Piece::Text(")"));
+        Self {
+            span: self.span,
+            pieces,
+        }
+    }
+
+    /// Writes the call, its comments kept.
+    fn place(&self, edit: &mut Edit<'a>, script: &'a Script<'a>) {
+        // `substr` gives `substring`.
+        let name = self.span.of(script.text()).split('(').next();
+        let lower = !name.is_some_and(|name| name.contains(|c: char| c.is_ascii_uppercase()));
+        let spelled = |piece: &'static str| {
+            if lower {
+                piece.to_ascii_lowercase()
+            } else {
+                piece.to_string()
+            }
+        };
+        let mut arguments: Vec<Span> = self.arguments().map(|one| one.span).collect();
+        let mut at = self.span.start;
+        let mut written = String::new();
+        // Arguments in the same order stay where they are, so that each one
+        // keeps its position: only what is between them changes.
+        if arguments.is_sorted_by_key(|span| span.start) {
+            for piece in &self.pieces {
+                match piece {
+                    Piece::Text(piece) => written += &spelled(piece),
+                    Piece::Argument(argument) => {
+                        let gap = Span::new(at, argument.span.start);
+                        let comments = comments_in(gap, edit, script);
+                        // After the name of the function, before a word.
+                        let whole = match comments.strip_prefix(' ') {
+                            Some(comments) if at == self.span.start => {
+                                format!("{written}{comments} ")
+                            }
+                            _ => format!("{comments}{written}"),
+                        };
+                        edit.replace(gap, whole);
+                        written.clear();
+                        at = argument.span.end;
+                    }
+                }
+            }
+            let gap = Span::new(at, self.span.end);
+            let comments = comments_in(gap, edit, script);
+            edit.replace(gap, format!("{comments}{written}"));
+            return;
+        }
+        arguments.sort_by_key(|span| span.start);
+        let mut comments = String::new();
+        for span in arguments {
+            comments += &comments_in(Span::new(at, span.start), edit, script);
+            at = span.end;
+        }
+        comments += &comments_in(Span::new(at, self.span.end), edit, script);
+        for piece in &self.pieces {
+            match piece {
+                Piece::Text(piece) => written += &spelled(piece),
+                Piece::Argument(argument) => written += &edit.take(argument.span),
+            }
+        }
+        edit.replace(self.span, written + &comments);
+    }
+}
+
+/// Comments of a part, each one after a space, as the target writes them.
+fn comments_in(part: Span, edit: &mut Edit<'_>, script: &Script<'_>) -> String {
+    let mut comments = String::new();
+    for token in script.tokens() {
+        let within = part.start <= token.span.start && token.span.end <= part.end;
+        if within && token.kind == TokenKind::Comment {
+            let comment = edit
+                .take_change(token.span)
+                .unwrap_or_else(|| token.span.of(script.text()).to_string());
+            comments.push(' ');
+            comments += &comment;
+            if !comment.starts_with("/*") && !comment.ends_with('\n') {
+                comments.push('\n');
+            }
+        }
+    }
+    comments
+}
+
 /// Writes the nodes that the target spells another way.
 struct Writer<'a> {
     script: &'a Script<'a>,
     source: Dialect,
     target: Dialect,
+    options: WriteOptions,
     edit: Edit<'a>,
+    /// Calls to write another way, each one before those it holds.
+    calls: Vec<Rewritten<'a>>,
     unsupported: Vec<Warning>,
     warnings: Vec<Warning>,
 }
@@ -242,6 +389,11 @@ impl<'a> Writer<'a> {
             return self.refuse(statement.span);
         }
         Node::Statement(statement).walk(&mut |node| {
+            if let Node::Expr(expr) = node
+                && self.call(expr)
+            {
+                return true;
+            }
             if let Some(span) = missing(node, self.target.engine(), self.script.text()) {
                 self.refuse(span);
             }
@@ -389,7 +541,6 @@ impl<'a> Writer<'a> {
                     self.edit.replace(plural.span, unit.clone());
                 }
             }
-            ExprKind::Function(function) => self.function(function),
             ExprKind::Lambda { parameters, body } => {
                 let names: Vec<&str> = parameters.iter().map(|name| name.value.as_str()).collect();
                 let names = names.join(", ");
@@ -406,37 +557,117 @@ impl<'a> Writer<'a> {
         }
     }
 
-    /// Writes the words between the arguments: `SUBSTR(a FROM 3 FOR 5)`
-    /// becomes `SUBSTR(a, 3, 5)`.
-    fn function(&mut self, function: &Function) {
-        let target = self.target.engine();
-        let list = function.arguments.iter().flat_map(|all| &all.list);
-        let values: Vec<Span> = list.map(|argument| argument.value.span).collect();
-        if is_substring_by_words(function) && !has_substring_words(&function.name, target) {
-            for pair in values.windows(2) {
-                let between = Span::new(pair[0].end, pair[1].start);
-                let mut tokens = self.tokens_in(between).iter();
-                if let Some(word) = tokens.find(|token| token.kind == TokenKind::Word) {
-                    let before = Span::new(between.start, word.span.start);
-                    // The comma follows its value, unless a comment does.
-                    let blank = before.of(self.script.text()).trim().is_empty();
-                    let start = if blank { before.start } else { before.end };
-                    let comma = if word.span.end == between.end {
-                        ", "
-                    } else {
-                        ","
-                    };
-                    self.edit.replace(Span::new(start, word.span.end), comma);
+    /// Writes a call that `functions.rs` knows; `false` when it does not.
+    fn call(&mut self, expr: &'a Expr) -> bool {
+        let ExprKind::Function(function) = &expr.kind else {
+            return false;
+        };
+        let Some(call) = functions::read(function, self.source) else {
+            return false;
+        };
+        // `/*!80000 , 3 */`: what the server reads depends on its version.
+        let conditional = self
+            .tokens_in(expr.span)
+            .iter()
+            .any(|token| token.kind == TokenKind::ConditionalStart);
+        if conditional {
+            return false;
+        }
+        let (source, target) = (self.source.engine(), self.target.engine());
+        for (kind, message) in functions::differences(&call, source, target) {
+            self.warnings.push(Warning {
+                kind,
+                span: expr.span,
+                message,
+            });
+        }
+        let Some(pieces) = functions::write(&call, self.target, self.options.verbose) else {
+            self.refuse(expr.span);
+            return true;
+        };
+        let readable = functions::read(function, self.target) == Some(call);
+        if let Some(pieces) = self.chosen(function, pieces, readable)
+            && !self.is_written(expr, &pieces)
+        {
+            // `f(SELECT 1)`: a query without its parentheses.
+            let is_bare = |argument: &Expr| {
+                matches!(argument.kind, ExprKind::Subquery(_))
+                    && !argument.span.of(self.script.text()).starts_with('(')
+            };
+            let pieces = pieces
+                .into_iter()
+                .flat_map(|piece| match piece {
+                    Piece::Argument(argument) if is_bare(argument) => {
+                        vec![Piece::Text("("), piece, Piece::Text(")")]
+                    }
+                    _ => vec![piece],
+                })
+                .collect();
+            self.calls.push(Rewritten {
+                span: expr.span,
+                pieces,
+            });
+        }
+        true
+    }
+
+    /// The pieces of a call by the options; `None` to leave it as it is.
+    fn chosen(
+        &self,
+        function: &Function,
+        mut pieces: Vec<Piece<'a>>,
+        readable: bool,
+    ) -> Option<Vec<Piece<'a>>> {
+        let named = matches!(pieces[0], Piece::Text(name)
+            if function.name.is(name.trim_end_matches('(')));
+        if !readable || self.options.canonical && !named {
+            return Some(pieces);
+        }
+        if !self.options.verbose {
+            return None;
+        }
+        // The alias stays, with its words when the target reads them.
+        if !named {
+            let alias = ["SUBSTR(", "MID("]
+                .into_iter()
+                .find(|alias| function.name.is(alias.trim_end_matches('(')))
+                .filter(|_| self.target.engine().is_mysql_family())?;
+            pieces[0] = Piece::Text(alias);
+        }
+        Some(pieces)
+    }
+
+    /// Is the call written so already, but for its case, its spaces and its
+    /// comments?
+    fn is_written(&self, expr: &Expr, pieces: &[Piece<'_>]) -> bool {
+        let text = self.script.text();
+        let mut at = expr.span.start;
+        let mut left: String = String::new();
+        let mut wanted = String::new();
+        let gap = |from: usize, to: usize| -> String {
+            self.tokens_in(Span::new(from, to))
+                .iter()
+                .filter(|token| token.kind.is_significant())
+                .map(|token| token.span.of(text).to_ascii_uppercase())
+                .collect()
+        };
+        for piece in pieces {
+            match piece {
+                Piece::Text(text) => wanted.extend(text.chars().filter(|c| *c != ' ')),
+                Piece::Argument(argument) => {
+                    if argument.span.start < at {
+                        return false;
+                    }
+                    left += &gap(at, argument.span.start);
+                    if left != wanted {
+                        return false;
+                    }
+                    at = argument.span.end;
                 }
             }
         }
-        // ClickHouse asks for the side.
-        if target == Clickhouse
-            && function.name.is("TRIM")
-            && argument_words(function) == ["", "FROM"]
-        {
-            self.edit.insert(values[0].start, "BOTH ");
-        }
+        left += &gap(at, expr.span.end);
+        left == wanted
     }
 
     fn same_family(&self) -> bool {

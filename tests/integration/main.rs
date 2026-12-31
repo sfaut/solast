@@ -2,6 +2,7 @@
 
 mod common;
 mod edit;
+mod functions;
 mod lexer;
 mod priorities;
 mod query;

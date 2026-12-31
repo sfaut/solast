@@ -49,7 +49,8 @@ for statement in script.statements() {
 - **A version out of those supported is accepted**, and read as the nearest one: `dialect.warning()` says so.
 - **Change a query with `Edit`**, never by searching words in its text: `LIMIT` can stand in a string, a comment or a subquery.
 - **The spans of an `Edit` are those of the first text**, even after several changes. Make them all, then call `finish()` once.
-- **`write_for` gives an error for what the target does not have**: show it, and do not fall back on the first text. The names of functions and types stay as they are.
+- **`write_for` gives an error for what the target does not have**: show it, and do not fall back on the first text.
+- **It gives warnings with its text** for what may give another value in the target: show them, or ask for `strict` to refuse the text. The functions that it does not know, and the types, stay as they are.
 - **Solast knows no database**: neither whether a table exists, nor the type of a column.
 
 ## Accept only what reads

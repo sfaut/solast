@@ -7,7 +7,7 @@ How Solast is made, and how to change it. `README.md` is for who uses it.
 1. `lexer.rs` cuts the text into tokens, spaces and comments included, by the rules of its engine (`lexical.rs`). Nothing is lost.
 2. `script.rs` groups them into statements: `;`, `DELIMITER`, bodies of triggers and routines.
 3. `parser/` reads each statement into a tree (`tree/`), one function per element of SQL. What it does not know is told in the errors, and it goes on.
-4. The rest reads the tree: `tables.rs` (tables read and written), `effect.rs` (what a statement does), `edit.rs` (changes), `writing.rs` and `forms.rs` (the text for another engine).
+4. The rest reads the tree: `tables.rs` (tables read and written), `effect.rs` (what a statement does), `edit.rs` (changes), `writing.rs`, `forms.rs` and `functions.rs` (the text for another engine).
 
 ## Folders
 
@@ -24,7 +24,7 @@ site/            the site
 ## Decisions
 
 - **One tree for the six engines.** Same meaning, same node: `a::int` and `CAST(a AS int)` both give a `Cast`, which keeps the form written.
-- **What is written, never what the server computes**: no type, no value, no conversion.
+- **The tree tells what is written, never what the server computes**: no type, no value, no conversion. The writing for another engine goes further for the functions of `functions.rs`: it knows their equals, and warns where the values may differ.
 - **Never a hidden doubt.** A statement not recognised is `Unknown`, never a read.
 - **An unsupported version is accepted**, and read with the rules of the nearest one. `Dialect::warning` says so.
 - **One fact, one place**: a word added by a version is a line of `keywords/`, a form a line of `parser/features.rs`, a command a line of `parser/commands.rs`.
@@ -41,6 +41,15 @@ site/            the site
 The priorities of the operators (`parser/precedence.rs`) are tried with expressions drawn at random: the server must give the same value to an expression and to the same one between the parentheses of its tree (`tests/integration/priorities.rs`).
 
 A server can read a text without running it: with a last `)` added, it reads the whole text, then stops at the `)`.
+
+## Adding a function to the writing
+
+`functions.rs` gives a function one canonical form, and each engine its spelling: six engines, never thirty pairs.
+
+1. Compare the **values** on the servers, oldest and latest version, with NULL, an empty string, accents, and the ends of what the function takes.
+2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused.
+3. What differs goes to `differences`, with a `WarningKind`. What depends on a value that is not written in the text is told too.
+4. Add its lines to `tests/integration/functions.rs`.
 
 ## Adding an engine
 

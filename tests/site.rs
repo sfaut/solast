@@ -36,6 +36,7 @@ examples! {
     condition "condition.rs",
     cte "cte.rs",
     errors "errors.rs",
+    functions "functions.rs",
     limit "limit.rs",
     matched "match.rs",
     origin "origin.rs",
