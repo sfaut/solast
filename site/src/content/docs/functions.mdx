@@ -27,6 +27,12 @@ The functions of ClickHouse count bytes, but for those in `UTF8`: a text of anot
   text="SELECT SUBSTRING(title, 3, 5), BTRIM(title, 'é'), md5(title) FROM book"
 />
 
+`CONCAT` with a NULL is NULL in MySQL, MariaDB and ClickHouse. The others skip the NULL.
+
+<Written from="mysql" text="SELECT CONCAT(title, ' ', year) FROM book" />
+
+<Written from="postgresql" text="SELECT CONCAT(title, ' ', year) FROM book" />
+
 ## One name, several values
 
 These functions keep their name, and Solast gives a `DifferentValue` warning with one of these calls. It is silent when the text itself excludes the case, as `LEFT(title, 3)` for a length under 0.

@@ -179,6 +179,28 @@ fn writes_a_function_with_others() {
             r"BTRIM(a, 'é]\')",
             r"replaceRegexpAll(a, '^[é\\]\\\\]+|[é\\]\\\\]+$', '')",
         ),
+        // NULL with a NULL, or without it.
+        (
+            MySql,
+            PostgreSql,
+            "CONCAT(a, ' ', b + 1)",
+            "(CAST(a AS TEXT) || ' ' || CAST(b + 1 AS TEXT))",
+        ),
+        (MySql, PostgreSql, "CONCAT('a', 'b')", "CONCAT('a', 'b')"),
+        (MySql, ClickHouse, "CONCAT(a, b)", "CONCAT(a, b)"),
+        (PostgreSql, DuckDb, "CONCAT(a, b)", "CONCAT(a, b)"),
+        (
+            PostgreSql,
+            MySql,
+            "CONCAT(a, CONCAT(b, 'x'))",
+            "CONCAT_WS('', a, CONCAT_WS('', b, 'x'))",
+        ),
+        (
+            PostgreSql,
+            ClickHouse,
+            "concat(a, 'x')",
+            "concat(ifNull(toString(a), ''), 'x')",
+        ),
         (MySql, DuckDb, "DAYOFWEEK(a)", "(dayofweek(a) + 1)"),
         (
             MySql,
@@ -207,18 +229,18 @@ fn tells_a_function_of_one_name_and_two_values() {
         (
             MySql,
             PostgreSql,
-            "CONCAT(a, b)",
-            Some("CONCAT(1, NULL) gives NULL in MySQL and 1 in PostgreSQL"),
+            "GREATEST(1, b)",
+            Some("GREATEST(1, NULL) gives NULL in MySQL and 1 in PostgreSQL"),
         ),
         // More arguments than the calls tried.
         (
             MySql,
             PostgreSql,
-            "CONCAT(a, b, c, d)",
-            Some("CONCAT('-', 'a', NULL) gives NULL in MySQL and -a in PostgreSQL"),
+            "GREATEST('a', b, c, d)",
+            Some("GREATEST('-', 'a', NULL) gives NULL in MySQL and a in PostgreSQL"),
         ),
-        (MySql, PostgreSql, "CONCAT('a', 'b')", None),
-        (MySql, MariaDb, "CONCAT(a, b)", None),
+        (MySql, PostgreSql, "GREATEST(1, 2)", None),
+        (MySql, MariaDb, "GREATEST(a, b)", None),
         (
             PostgreSql,
             ClickHouse,

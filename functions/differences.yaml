@@ -147,16 +147,6 @@ differences:
         arguments: 1
         mysql: 'utf8mb4_0900_ai_ci'
         mariadb: 'utf8mb4_uca1400_ai_ci'
-  - name: concat
-    calls:
-      - call: '(1, NULL)'
-        arguments: 2
-        mysql, mariadb, clickhouse: 'NULL'
-        postgresql, sqlite, duckdb: '1'
-      - call: '(''-'', ''a'', NULL)'
-        arguments: 3
-        mysql, mariadb, clickhouse: 'NULL'
-        postgresql, sqlite, duckdb: '-a'
   - name: concat_ws
     calls:
       - call: '(''a'', NULL)'
@@ -1042,15 +1032,7 @@ never_compared:
   - age: postgresql / clickhouse
   - approx_top_k: duckdb / clickhouse
   - area: mariadb / postgresql
-  - array_cat: postgresql / duckdb
-  - array_length: postgresql / duckdb
-  - array_remove: postgresql / clickhouse
-  - array_reverse: postgresql / duckdb
-  - array_sort: postgresql / duckdb
-  - array_to_json: postgresql / duckdb
-  - array_to_string: postgresql / duckdb, postgresql / clickhouse
   - bit_count: mysql / postgresql, mariadb / postgresql, postgresql / duckdb
-  - cardinality: postgresql / duckdb, postgresql / clickhouse, duckdb / clickhouse
   - char: mysql / postgresql, mariadb / postgresql, postgresql / sqlite, postgresql / clickhouse
   - contains: mariadb / duckdb
   - date_bin: postgresql / clickhouse
@@ -1061,10 +1043,8 @@ never_compared:
   - enum_range: postgresql / duckdb
   - equals: mariadb / clickhouse
   - exteriorring: mariadb / clickhouse
-  - flatten: duckdb / clickhouse
   - get_bit: postgresql / duckdb
   - histogram: duckdb / clickhouse
-  - inet6_ntoa: mysql / clickhouse, mariadb / clickhouse
   - isclosed: mariadb / postgresql
   - isempty: mariadb / postgresql
   - isfinite: postgresql / clickhouse
@@ -1099,10 +1079,8 @@ never_compared:
   - st_geomfromgeojson: mysql / duckdb, mariadb / duckdb
   - st_geomfromwkb: mysql / duckdb, mariadb / duckdb
   - st_intersection: mariadb / clickhouse
-  - st_latfromgeohash: mysql / mariadb
   - st_length: mysql / clickhouse, mariadb / clickhouse
   - st_linefromwkb: mysql / clickhouse, mariadb / clickhouse
-  - st_longfromgeohash: mysql / mariadb
   - st_mlinefromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_mpointfromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_mpolyfromwkb: mysql / clickhouse, mariadb / clickhouse
@@ -1115,5 +1093,3 @@ never_compared:
   - timezone: postgresql / clickhouse, duckdb / clickhouse
   - to_days: duckdb / clickhouse
   - to_number: mariadb / postgresql
-  - uuid_extract_timestamp: postgresql / duckdb
-  - uuid_extract_version: postgresql / duckdb

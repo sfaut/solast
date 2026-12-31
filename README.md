@@ -436,7 +436,7 @@ let script = Script::new("SELECT * FROM book PROCEDURE ANALYSE()", Dialect::late
 assert!(script.write_for(postgresql, options).is_err());
 ```
 
-The spelling changes: quotes, operators, casts, limits, and the functions that Solast knows under several names. The other functions stay as they are, with a warning when the target has none of this name, or when it gives another value under this name: `CONCAT(1, NULL)` is `NULL` in MySQL and `1` in PostgreSQL. The [list](https://sfaut.github.io/solast/functions/) was measured on the servers. The types stay as they are.
+The spelling changes: quotes, operators, casts, limits, and the functions that Solast knows under several names. The other functions stay as they are, with a warning when the target has none of this name, or when it gives another value under this name: `GREATEST(1, NULL)` is `NULL` in MySQL and `1` in PostgreSQL. The [list](https://sfaut.github.io/solast/functions/) was measured on the servers. The types stay as they are.
 
 | `WriteOptions` | Default | Effect |
 | -------------- | ------- | ------ |
