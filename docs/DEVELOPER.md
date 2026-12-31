@@ -87,6 +87,10 @@ cargo test --all-features
 
 All three pass before a commit. The tests take a SQL text in and compare what comes out; they also draw texts at random, which must never stop the parser.
 
+## Publishing a version
+
+`/github-release:publish vX.Y.Z`, a command of Claude Code set by `.claude/github-release.yaml`, runs the checks, writes the changelog, then pushes the tag and makes the release. The release starts two workflows: `site.yaml` puts the site online, `crates.yaml` publishes the package on [crates.io](https://crates.io/crates/solast), which trusts this file under its name (**Settings > Trusted Publishing**). A version published there can never be replaced.
+
 ## Held-back dependencies
 
 Dependencies kept below their latest version: version kept, version tried, cause, date.
