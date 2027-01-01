@@ -24,8 +24,10 @@ const engines = Object.keys(ENGINES) as Engine[]
 const read = (file: string) => parse(readFileSync(`../functions/${file}.yaml`, 'utf-8'))
 
 /** `LENGTH({a})` is its name alone; a calculation is whole, its arguments without their marks. */
-function shown(call: string): string {
-  const name = /^(\w+)\((\{\w\}(, )?)+\)$/.exec(call)?.[1]
+function shown(written: string): string {
+  const call = written.replace(/\{(\w):!?\w+\}/g, '{$1}').replace(', ...)', ')')
+  // In their order: `DATEDIFF(b, a)` says more than its name.
+  const name = /^(\w+)\(\{a\}(, \{b\}(, \{c\})?)?\)$/.exec(call)?.[1]
   return name ?? call.replace(/\{(\w)\}/g, '$1').replace(/\[(.*?\.\.\.)\]/, '$1')
 }
 
@@ -33,11 +35,13 @@ function shown(call: string): string {
 function meanings(): Line[] {
   const lines = new Map<string, Line>()
   for (const engine of engines) {
-    const all: Record<string, { calls: string[] }> = read(engine).meanings
+    const all: Record<string, { calls: (string | { call: string })[] }> = read(engine).meanings
     for (const [title, { calls }] of Object.entries(all)) {
       const line = lines.get(title) ?? { title, code: false, groups: [] }
       lines.set(title, line)
-      const name = shown(calls[0]!)
+      const all = calls.map((one) => (typeof one === 'string' ? one : one.call))
+      // The one for any argument, before those of a kind: `{c:string}`.
+      const name = shown(all.find((call) => !/\{\w:\w/.test(call)) ?? all[0]!)
       const group = line.groups.find(({ value }) => value === name)
       if (group) group.engines.push(ENGINES[engine])
       else line.groups.push({ value: name, engines: [ENGINES[engine]] })

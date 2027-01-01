@@ -107,6 +107,151 @@ meanings:
     comment: A NULL becomes an empty string; ifNull takes two values of one type, hence toString.
     calls:
       - CONCAT([ifNull(toString({a}), ''), ...])
+  characters from a place:
+    comment: SUBSTRING counts bytes.
+    calls:
+      - substringUTF8({a}, {b})
+  characters from a place, with a length:
+    comment: SUBSTRING counts bytes.
+    calls:
+      - substringUTF8({a}, {b}, {c})
+  characters from the first, with a length:
+    comment: SUBSTRING counts bytes.
+    calls:
+      - substringUTF8({a}, 1, {b})
+  bytes from a place:
+    near: characters from a place
+    comment: SUBSTRING counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - SUBSTRING({a} FROM {b})
+      - SUBSTRING({a}, {b})
+      - SUBSTR({a}, {b})
+      - MID({a}, {b})
+  bytes from a place, with a length:
+    near: characters from a place, with a length
+    comment: SUBSTRING counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - SUBSTRING({a} FROM {b} FOR {c})
+      - SUBSTRING({a}, {b}, {c})
+      - SUBSTR({a}, {b}, {c})
+      - MID({a}, {b}, {c})
+  spaces cut on both sides:
+    calls:
+      - TRIM({a})
+  characters cut on both sides:
+    comment: TRIM cuts bytes, and would break a letter with an accent, hence a regular expression of these characters.
+    calls:
+      - TRIM(BOTH {b:ascii} FROM {a})
+      - { call: "TRIM({a}, {b:ascii})", since: '26.12.4' }
+      - replaceRegexpAll({a}, concat('^[', regexpQuoteMeta({b:string}), ']+|[', regexpQuoteMeta({b:string}), ']+$'), '')
+  bytes cut on both sides:
+    near: characters cut on both sides
+    comment: TRIM counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - TRIM(BOTH {b:string} FROM {a})
+      - { call: "TRIM({a}, {b:string})", since: '26.12.4' }
+  spaces cut at the start:
+    calls:
+      - LTRIM({a})
+  characters cut at the start:
+    comment: TRIM cuts bytes, and would break a letter with an accent, hence a regular expression of these characters.
+    calls:
+      - TRIM(LEADING {b:ascii} FROM {a})
+      - { call: "LTRIM({a}, {b:ascii})", since: '26.12.4' }
+      - replaceRegexpAll({a}, concat('^[', regexpQuoteMeta({b:string}), ']+'), '')
+  bytes cut at the start:
+    near: characters cut at the start
+    comment: TRIM counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - TRIM(LEADING {b:string} FROM {a})
+      - { call: "LTRIM({a}, {b:string})", since: '26.12.4' }
+  spaces cut at the end:
+    calls:
+      - RTRIM({a})
+  characters cut at the end:
+    comment: TRIM cuts bytes, and would break a letter with an accent, hence a regular expression of these characters.
+    calls:
+      - TRIM(TRAILING {b:ascii} FROM {a})
+      - { call: "RTRIM({a}, {b:ascii})", since: '26.12.4' }
+      - replaceRegexpAll({a}, concat('[', regexpQuoteMeta({b:string}), ']+$'), '')
+  bytes cut at the end:
+    near: characters cut at the end
+    comment: TRIM counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - TRIM(TRAILING {b:string} FROM {a})
+      - { call: "RTRIM({a}, {b:string})", since: '26.12.4' }
+  place of a text:
+    comment: POSITION counts bytes.
+    calls:
+      - positionUTF8({b}, {a})
+  place of a text, in bytes:
+    near: place of a text
+    comment: POSITION counts bytes in ClickHouse, and characters elsewhere
+    warning: CountsBytes
+    calls:
+      - POSITION({a} IN {b})
+      - POSITION({b}, {a})
+  days between two dates, or their texts:
+    comment: A text is no date for dateDiff; toDate32 goes back to 1900.
+    calls:
+      - dateDiff('day', toDate32({a}), toDate32({b}))
+  days between two dates:
+    calls:
+      - dateDiff('day', {a}, {b})
+      - dateDiff('days', {a}, {b})
+      - dateDiff('d', {a}, {b})
+      - date_diff('day', {a}, {b})
+      - date_diff('days', {a}, {b})
+      - date_diff('d', {a}, {b})
+      - dateDiff(day, {a}, {b})
+      - dateDiff(days, {a}, {b})
+      - dateDiff(d, {a}, {b})
+      - date_diff(day, {a}, {b})
+      - date_diff(days, {a}, {b})
+      - date_diff(d, {a}, {b})
+  weeks of seven days between two dates:
+    comment: dateDiff counts the Mondays; intDiv drops what is left of a week.
+    calls:
+      - intDiv(dateDiff('day', {a}, {b}), 7)
+  Mondays between two dates:
+    calls:
+      - dateDiff('week', {a}, {b})
+      - dateDiff('weeks', {a}, {b})
+      - date_diff('week', {a}, {b})
+      - date_diff('weeks', {a}, {b})
+      - dateDiff(week, {a}, {b})
+      - dateDiff(weeks, {a}, {b})
+      - date_diff(week, {a}, {b})
+      - date_diff(weeks, {a}, {b})
+  months between two dates:
+    calls:
+      - dateDiff('month', {a}, {b})
+      - dateDiff('months', {a}, {b})
+      - date_diff('month', {a}, {b})
+      - date_diff('months', {a}, {b})
+      - dateDiff(month, {a}, {b})
+      - dateDiff(months, {a}, {b})
+      - date_diff(month, {a}, {b})
+      - date_diff(months, {a}, {b})
+  years between two dates:
+    calls:
+      - dateDiff('year', {a}, {b})
+      - dateDiff('years', {a}, {b})
+      - date_diff('year', {a}, {b})
+      - date_diff('years', {a}, {b})
+      - dateDiff(year, {a}, {b})
+      - dateDiff(years, {a}, {b})
+      - date_diff(year, {a}, {b})
+      - date_diff(years, {a}, {b})
+  characters of these bytes:
+    near: characters of these codes
+    calls:
+      - CHAR([{a:!string}, ...])
 
 functions:
   - { name: abs, any_case: true }
@@ -486,8 +631,7 @@ functions:
   - dateTrunc
   - { name: date_add, any_case: true }
   - { name: date_bin, any_case: true }
-  - DATE_DIFF
-  - date_diff
+  - { name: date_diff, any_case: true }
   - { name: date_format, any_case: true }
   - { name: date_sub, any_case: true }
   - { name: date_trunc, any_case: true }
@@ -1116,7 +1260,7 @@ functions:
   - LpDistance
   - LpNorm
   - LpNormalize
-  - ltrim
+  - { name: ltrim, any_case: true }
   - lttb
   - MACNumToString
   - MACStringToNum
@@ -1651,7 +1795,7 @@ functions:
   - { name: rowTime, since: '26.12.4.14' }
   - { name: row_number, any_case: true }
   - { name: rpad, any_case: true }
-  - rtrim
+  - { name: rtrim, any_case: true }
   - runningAccumulate
   - runningConcurrency
   - runningDifference

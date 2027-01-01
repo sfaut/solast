@@ -41,7 +41,7 @@ BEFORE = {
 }
 
 # Left out: what acts, waits, reads files, depends on the server or the
-# moment; the words of the grammar; what src/functions.rs writes by itself.
+# moment; the words of the grammar; what `meanings` writes, or `TOLD`.
 LEFT_OUT = re.compile(
     r"""^(pg_.*|lo_.*|sleep|benchmark|.*_lock|.*_locks|load_file|read_.*|file.*|url|s3.*|remote.*|kill.*|set_.*|setval
     |setseed|nextval|currval|lastval|txid.*|.*_pos_wait|rand.*|.*uuid|uuid(_short|v\d)?|now|cur.*|local.*|sysdate|utc_.*
@@ -54,13 +54,17 @@ LEFT_OUT = re.compile(
     re.VERBOSE,
 )
 
-# Written by src/functions.rs for these engines alone: no pair to compare.
+# Written by `meanings` for these engines alone: no pair to compare.
 WRITTEN = {
     "time": {"postgresql", "duckdb"},
     "timestamp": {"postgresql", "duckdb"},
     "bit_count": {"postgresql"},
     "mode": {"postgresql"},
 }
+
+# Meanings whose differences depend on the value of an argument: `told`, in
+# src/functions.rs, knows when.
+TOLD = re.compile("characters (from|cut|of these)|bytes (from|cut)|place of a text|JSON ")
 
 DAY, MOMENT = "DATE '2024-02-29'", "TIMESTAMP '2026-12-31 23:59:58'"
 JSON, OTHER_JSON = """'{"a": 1, "b": [1, 2]}'""", """'{"a": 2, "c": "x"}'"""
@@ -119,23 +123,32 @@ def read_meanings():
         for line in text.split("\nmeanings:\n")[1].split("\nfunctions:\n")[0].splitlines():
             if found := re.fullmatch(r"  (\S.*):", line):
                 one = meanings.setdefault(found[1], {"meaning": found[1]})
-            elif found := re.fullmatch(r"      - (.+)", line):
-                one["arguments"] = None if "...]" in found[1] else len(set(re.findall(r"\{\w\}", found[1])))
+            elif found := re.fullmatch(r"      - (?:\{ call: \")?(.+?)(?:\", since: .*)?", line):
+                one["arguments"] = None if "...]" in found[1] else len(set(re.findall(r"\{(\w)", found[1])))
                 one.setdefault(engine, []).append(found[1])
     return list(meanings.values())
 
 
+# The kinds of `{a:string}`, as src/functions.rs knows them.
+KINDS = {"string": "'.*'", "ascii": "'[\\x00-\\x7f]*'", "number": r"\d+", "boolean": ".* = .*|TRUE|FALSE", "compact": r"\d+|'[^:]*'"}
+
+
 def filled(call, arguments):
-    """A name or a call of `meanings`, with its arguments; None when it takes another count."""
+    """A name or a call of `meanings`, with its arguments; None when it does not take them."""
     if "{" not in call:
         return f"{call}({arguments})"
     values = re.findall(r"(?:'[^']*'|\([^()]*\)|\[(?:[^\[\]]|\[[^\]]*\])*\]|[^,'(\[])+", arguments)
     values = [value.strip() for value in values]
+    for place, no, kind in re.findall(r"\{(\w):(!?)(\w+)\}", call):
+        some = values if "...]" in call else values["abcd".index(place):][:1]
+        if any(bool(re.fullmatch(KINDS[kind], value)) == bool(no) for value in some):
+            return None
+    call = re.sub(r"\{(\w):!?\w+\}", r"{\1}", call).replace(", ...)", ")")
     if each := re.search(r"\[(.*?)([ ,|]+)\.\.\.\]", call):
         written = each[2].join(each[1].replace("{a}", value) for value in values)
         return call.replace(each[0], written) if values else None
     places = sorted(set(re.findall(r"\{\w\}", call)))
-    if len(places) != len(values) or values[0].startswith("DISTINCT") and not call.endswith("({a})"):
+    if len(places) != len(values) or values and values[0].startswith("DISTINCT") and not call.endswith("({a})"):
         return None
     for place, value in zip(places, values):
         call = call.replace(place, value)
@@ -327,7 +340,7 @@ def main():
     )
     meanings = read_meanings()
     entries = [("name", name, None, {e: known[e][name] for e in ENGINES if name in known[e]}) for name in shared]
-    entries += [("meaning", one["meaning"], one["arguments"], {e: one[e][0] for e in ENGINES if e in one}) for one in meanings]
+    entries += [("meaning", one["meaning"], one["arguments"], {e: one[e][0] for e in ENGINES if e in one}) for one in meanings if not TOLD.match(one["meaning"])]
 
     def values_of(engine):
         wanted = {names[engine] for _, _, _, names in entries if engine in names}

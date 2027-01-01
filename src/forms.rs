@@ -484,8 +484,8 @@ fn has_expr(expr: &Expr, engine: Engine, text: &str) -> bool {
     }
 }
 
-/// Does `engine` read the words between the arguments? The functions of
-/// `functions.rs` have been written already: what comes here has a meaning
+/// Does `engine` read the words between the arguments? The calls of
+/// `functions/` have been written already: what comes here has a meaning
 /// that they do not know.
 fn has_words(function: &Function, name: &str, engine: Engine) -> bool {
     let words = argument_words(function);

@@ -25,7 +25,7 @@ site/            the site
 ## Decisions
 
 - **One tree for the six engines.** Same meaning, same node: `a::int` and `CAST(a AS int)` both give a `Cast`, which keeps the form written.
-- **The tree tells what is written, never what the server computes**: no type, no value, no conversion. The writing for another engine goes further for the functions of `functions.rs`: it knows their equals, and warns where the values may differ.
+- **The tree tells what is written, never what the server computes**: no type, no value, no conversion. The writing for another engine goes further for the functions of `functions/`: it knows their equals, and warns where the values may differ.
 - **Never a hidden doubt.** A statement not recognised is `Unknown`, never a read.
 - **An unsupported version is accepted**, and read with the rules of the nearest one. `Dialect::warning` says so.
 - **One fact, one place**: a word added by a version is a line of `keywords/`, a function a line of `functions/`, a form a line of `parser/features.rs`, a command a line of `parser/commands.rs`.
@@ -60,7 +60,12 @@ meanings:
 
 - A meaning has the same words in the file of each engine: that is the link between them. The build stops on a meaning that one engine alone has.
 - The first call whose functions are in the version of the target is written. Those made of one function are read too: `SHA2({a}, 256)` is, `(DAYOFWEEK({a}) - 1)` is not.
-- `{a}` to `{d}` are the arguments, each one once, so that it is computed once. `[{a}, ...]` comes again for each argument, with what is before `...` between two; a string is written there without what goes around it.
+- `{a}` to `{d}` are the arguments, each one once, so that it is computed once; a string alone can be there twice.
+- `{a:string}` takes this kind of argument alone, and `{a:!string}` the others: `string`, `ascii` (a string without an accent), `number` (a whole one), `boolean` (a comparison), `compact` (a time without its colons). When the target has no call for the kind, the text is refused.
+- `[{a}, ...]` comes again for each argument, with what is before `...` between two; a string is written there without what goes around it. `JSON_SET({a}, {b}, {c}, ...)` takes other pairs of its last two arguments: each one applies to what the one before gives.
+- `{ call: "TRIM({a}, {b})", since: '26.12.4' }` is for a syntax that a version brings. That of a function is in `functions` already.
+- With `verbose` off, the call of the same name with commas alone is written, `LTRIM` and `RTRIM` being those of `TRIM`.
+- `near` is the meaning to write in the engines that do not have this one: the characters for the bytes of ClickHouse. With `warning`, a `WarningKind`, the comment is told to the user.
 - `comment`, on one line, explains the calculation, or what a name hides. A calculation has one, or the build stops.
 - An engine without a meaning has no equal: the call stays as it is, with its warnings.
 
@@ -70,9 +75,9 @@ To add one:
 2. Write it in the file of each engine that has it, and add its lines to `tests/integration/functions.rs`.
 3. Run `tools/compare_functions.py`.
 
-What does not fit there yet is in `functions.rs`: a variant of `Call`, its spellings in `read`, those of each engine in `write`, the targets that need it in `is_to_write`. What depends on the value of an argument goes to `differences`, with a `WarningKind`.
+`functions.rs` applies these files and names no function, but in `told`: the warnings that depend on the value of an argument, as a start under 1 in `SUBSTRING`.
 
-`tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the calls of one meaning. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings`, or for a new version; its head tells how. A function that `functions.rs` writes by itself is in its `LEFT_OUT`, or in its `WRITTEN` when it is for some engines alone.
+`tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the calls of one meaning. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings`, or for a new version; its head tells how. A name whose calls `meanings` writes for every engine is in its `LEFT_OUT`, or in its `WRITTEN` when it is for some engines alone; a meaning that `told` knows is in its `TOLD`.
 
 The other functions are written as they are, with a warning when the target has none of their name in `functions/<engine>.yaml`. The head of each file tells how its names were asked, and to which versions: a new version is asked the same way.
 
