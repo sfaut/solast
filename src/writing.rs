@@ -366,7 +366,9 @@ impl<'a> Rewritten<'a> {
                 }
             }
         }
-        edit.replace(self.span, written + &comments);
+        // `+` is ambiguous beside a crate that adds its own to `String`.
+        written.push_str(&comments);
+        edit.replace(self.span, written);
     }
 }
 
