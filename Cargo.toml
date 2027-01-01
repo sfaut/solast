@@ -1,6 +1,6 @@
 [package]
 name = "solast"
-version = "0.1.0"
+version = "0.2.0"
 description = "SQL parser for MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse, version by version: tree, tables, errors, edits, and writing for another engine"
 authors = ["Sébastien Faut"]
 edition = "2024"
