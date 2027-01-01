@@ -33,6 +33,20 @@ The functions of ClickHouse count bytes, but for those in `UTF8`: a text of anot
 
 <Written from="postgresql" text="SELECT CONCAT(title, ' ', year) FROM book" />
 
+`DATEDIFF` of MySQL counts the days from its second date. DuckDB and ClickHouse take a unit, and the first date first.
+
+<Written from="mysql" text="SELECT DATEDIFF(returned, due) FROM loan" />
+
+DuckDB takes one path by call in `JSON_SET`, and JSON values.
+
+<Written from="mysql" text="SELECT JSON_SET(tags, '$.year', 1965, '$.read', TRUE) FROM book" />
+
+PostgreSQL has other names for a conversion, a character or a median.
+
+<Written from="mysql" text="SELECT TIMESTAMP(due), CHAR(72, 105), BIT_COUNT(flags) FROM loan" />
+
+<Written from="duckdb" text="SELECT MEDIAN(year) FROM book" />
+
 ## One name, several values
 
 These functions keep their name, and Solast gives a `DifferentValue` warning with one of these calls. It is silent when the text itself excludes the case, as `LEFT(title, 3)` for a length under 0.

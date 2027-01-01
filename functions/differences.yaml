@@ -19,8 +19,8 @@ differences:
     calls:
       - call: '(DATE ''2024-02-29'')'
         arguments: 1
-        postgresql: '2 years 10 mons 2 days'
-        duckdb: '2 years 10 months 2 days'
+        postgresql: '2 years 10 mons 1 day'
+        duckdb: '2 years 10 months 1 day'
       - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
         arguments: 2
         postgresql: '-2 years -10 mons -2 days'
@@ -96,39 +96,6 @@ differences:
         arguments: 1
         mysql, mariadb: '18446744073709551614'
         postgresql, duckdb, clickhouse: '-2'
-  - name: char
-    calls:
-      - call: '(2.5)'
-        arguments: 1
-        mysql, mariadb: '\x03'
-        sqlite, clickhouse: '\x02'
-      - call: '(-2)'
-        arguments: 1
-        mysql, mariadb: '\xff\xff\xff\xfe'
-        sqlite: '�'
-        clickhouse: '\xfe'
-      - call: '(100, 10)'
-        arguments: 2
-        mysql, mariadb, clickhouse: 'd'
-        sqlite: 'd\x0a'
-      - call: '(2.567, 1)'
-        arguments: 2
-        mysql, mariadb: '\x03\x01'
-        sqlite, clickhouse: '\x02\x01'
-      - call: '(''a,b,c'', '','', -1)'
-        arguments: 3
-        mysql, mariadb: '\x00\x00\xff\xff\xff\xff'
-        sqlite: '\x00\x00�'
-      - call: '(''-'', ''a'', NULL)'
-        arguments: 3
-        mysql, mariadb: '\x00\x00'
-        sqlite: '\x00\x00\x00'
-        clickhouse: '\N'
-      - call: '(2024, 2, 29, 1, 2, 3)'
-        arguments: 6
-        mysql, mariadb: '\x07\xe8\x02\x1d\x01\x02\x03'
-        sqlite: 'ߨ\x02\x1d\x01\x02\x03'
-        clickhouse: '\xe8\x02\x1d\x01\x02\x03'
   - name: chr
     calls:
       - call: '(255)'
@@ -227,12 +194,6 @@ differences:
         mysql: '0000-01-03'
         mariadb: '0000-00-00'
         clickhouse: '1973-10-03'
-  - name: from_hex
-    calls:
-      - call: '(''abc'')'
-        arguments: 1
-        duckdb: '\x0A\xBC'
-        clickhouse: '\x0a\xbc'
   - name: from_unixtime
     calls:
       - call: '(-2)'
@@ -357,12 +318,6 @@ differences:
         arguments: 1
         sqlite: '[1]'
         duckdb: '[true]'
-  - name: json_insert
-    calls:
-      - call: '(1, NULL, 3)'
-        arguments: 3
-        mariadb: 'NULL'
-        sqlite: '1'
   - name: json_keys
     calls:
       - call: '(2.5)'
@@ -405,6 +360,11 @@ differences:
         arguments: 1
         mariadb: 'NULL'
         duckdb: '"2024-02-29"'
+      - call: '(''{"a": 1, "b": [1, 2]}'')'
+        arguments: 1
+        mysql, sqlite: '{\x0a  "a": 1,\x0a  "b": [\x0a    1,\x0a    2\x0a  ]\x0a}'
+        mariadb: '{\x0a    "a": 1,\x0a    "b": \x0a    [\x0a        1,\x0a    …'
+        duckdb: '{\x0d\x0a    "a": 1,\x0d\x0a    "b": [\x0d\x0a        1,\x0d…'
   - name: json_query
     calls:
       - call: '(''{"a": 1, "b": [1, 2]}'', ''$.b'')'
@@ -422,18 +382,6 @@ differences:
         arguments: 1
         mariadb: 'NULL'
         sqlite, duckdb: '3'
-  - name: json_replace
-    calls:
-      - call: '(1, NULL, 3)'
-        arguments: 3
-        mariadb: 'NULL'
-        sqlite: '1'
-  - name: json_set
-    calls:
-      - call: '(1, NULL, 3)'
-        arguments: 3
-        mariadb: 'NULL'
-        sqlite: '1'
   - name: json_type
     calls:
       - call: '(2.5)'
@@ -743,8 +691,20 @@ differences:
     calls:
       - call: '(ST_GeomFromText(''POINT(1 2)''))'
         arguments: 1
-        mysql: '{"type": "Point", "coordinates": [1.0, 2.0]}'
+        mysql, duckdb: '{"type": "Point", "coordinates": [1.0, 2.0]}'
         mariadb: '{"type": "Point", "coordinates": [1, 2]}'
+  - name: st_astext
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql, mariadb: 'POINT(1 2)'
+        duckdb: 'POINT (1 2)'
+  - name: st_aswkt
+    calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql, mariadb: 'POINT(1 2)'
+        duckdb: 'POINT (1 2)'
   - name: st_centroid
     calls:
       - call: '(ST_GeomFromText(''POINT(1 2)''))'
@@ -759,10 +719,15 @@ differences:
         mariadb: '1'
   - name: st_convexhull
     calls:
+      - call: '(ST_GeomFromText(''POINT(1 2)''))'
+        arguments: 1
+        mysql, mariadb: '\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00…'
+        clickhouse: '[(1,2),(1,2),(1,2),(1,2)]'
       - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''))'
         arguments: 1
         mysql: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
         mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+        clickhouse: '[(0,0),(0,2),(2,2),(2,0),(0,0)]'
   - name: st_difference
     calls:
       - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
@@ -775,6 +740,12 @@ differences:
         arguments: 1
         mysql: '\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00…'
         mariadb: '\x00\x00\x00\x00\x01\x03\x00\x00\x00\x01\x00\x00\x00\x05\x00…'
+  - name: st_exteriorring
+    calls:
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''))'
+        arguments: 1
+        mysql, mariadb: '\x00\x00\x00\x00\x01\x02\x00\x00\x00\x05\x00\x00\x00\x00\x00…'
+        clickhouse: '[(0,0),(2,0),(2,2),(0,2),(0,0)]'
   - name: st_geomfromgeojson
     calls:
       - call: '(''a'', NULL)'
@@ -798,7 +769,11 @@ differences:
       - call: '(ST_GeomFromText(''POINT(1 2)''))'
         arguments: 1
         mysql: 'NULL'
-        mariadb: '0'
+        mariadb, clickhouse: '0'
+      - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''))'
+        arguments: 1
+        mysql, mariadb: 'NULL'
+        clickhouse: '0'
   - name: st_overlaps
     calls:
       - call: '(ST_GeomFromText(''POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))''), ST_GeomFromText(''POINT(1 2)''))'
@@ -898,7 +873,7 @@ differences:
     calls:
       - call: '(''a,b'', '','')'
         arguments: 2
-        mariadb: '2026-12-31 00:00:00'
+        mariadb: '2027-01-01 00:00:00'
         postgresql: '0001-01-01 BC'
   - name: to_days
     calls:
@@ -959,9 +934,8 @@ differences:
     calls:
       - call: '(''abc'')'
         arguments: 1
-        mysql, mariadb, clickhouse: '\x0a\xbc'
+        mysql, mariadb, duckdb, clickhouse: '\x0a\xbc'
         sqlite: 'NULL'
-        duckdb: '\x0A\xBC'
   - name: unicode
     calls:
       - call: '('''')'
@@ -1026,17 +1000,21 @@ differences:
         arguments: 2
         mysql, mariadb: ''
         postgresql, duckdb, clickhouse: 'bc'
+  - meaning: count of the bits at 1
+    calls:
+      - call: '(-2)'
+        arguments: 1
+        mysql, mariadb: '63'
+        duckdb: '31'
+        clickhouse: '7'
 
 # No call was taken by both engines: nothing is known of them.
 never_compared:
   - age: postgresql / clickhouse
   - approx_top_k: duckdb / clickhouse
   - area: mariadb / postgresql
-  - bit_count: mysql / postgresql, mariadb / postgresql, postgresql / duckdb
-  - char: mysql / postgresql, mariadb / postgresql, postgresql / sqlite, postgresql / clickhouse
   - contains: mariadb / duckdb
   - date_bin: postgresql / clickhouse
-  - datediff: mysql / duckdb, mariadb / duckdb
   - encode: mariadb / duckdb, postgresql / duckdb
   - enum_first: postgresql / duckdb
   - enum_last: postgresql / duckdb
@@ -1050,9 +1028,6 @@ never_compared:
   - isfinite: postgresql / clickhouse
   - json_array_insert: mysql / sqlite, mariadb / sqlite
   - json_each: postgresql / sqlite, postgresql / duckdb, sqlite / duckdb
-  - json_insert: mysql / duckdb, sqlite / duckdb
-  - json_replace: mysql / duckdb, sqlite / duckdb
-  - json_set: mysql / duckdb, sqlite / duckdb
   - json_tree: sqlite / duckdb
   - jsonb_insert: postgresql / sqlite
   - jsonb_object: postgresql / sqlite
@@ -1060,8 +1035,6 @@ never_compared:
   - map_keys: duckdb / clickhouse
   - map_values: duckdb / clickhouse
   - median: mariadb / sqlite, mariadb / duckdb, mariadb / clickhouse, sqlite / duckdb, sqlite / clickhouse
-  - mode: postgresql / duckdb
-  - octet_length: mysql / duckdb, mariadb / duckdb, postgresql / duckdb, sqlite / duckdb, duckdb / clickhouse
   - overlaps: mariadb / postgresql
   - path: postgresql / clickhouse
   - percentile_cont: postgresql / sqlite
@@ -1069,17 +1042,9 @@ never_compared:
   - polygon: mysql / postgresql
   - quantile: duckdb / clickhouse
   - row_to_json: postgresql / duckdb
-  - st_asbinary: mysql / duckdb, mariadb / duckdb
-  - st_asgeojson: mysql / duckdb, mariadb / duckdb
-  - st_astext: mysql / duckdb, mariadb / duckdb
-  - st_aswkb: mysql / duckdb, mariadb / duckdb
-  - st_aswkt: mysql / duckdb, mariadb / duckdb
-  - st_convexhull: mysql / clickhouse, mariadb / clickhouse
-  - st_exteriorring: mysql / clickhouse, mariadb / clickhouse
   - st_geomfromgeojson: mysql / duckdb, mariadb / duckdb
   - st_geomfromwkb: mysql / duckdb, mariadb / duckdb
   - st_intersection: mariadb / clickhouse
-  - st_length: mysql / clickhouse, mariadb / clickhouse
   - st_linefromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_mlinefromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_mpointfromwkb: mysql / clickhouse, mariadb / clickhouse
@@ -1087,9 +1052,7 @@ never_compared:
   - st_pointfromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_polyfromwkb: mysql / clickhouse, mariadb / clickhouse
   - st_union: mariadb / clickhouse
-  - time: mysql / postgresql, mariadb / postgresql, postgresql / sqlite
   - time_bucket: duckdb / clickhouse
-  - timestamp: mysql / postgresql, mariadb / postgresql, postgresql / clickhouse
   - timezone: postgresql / clickhouse, duckdb / clickhouse
   - to_days: duckdb / clickhouse
   - to_number: mariadb / postgresql

@@ -104,3 +104,14 @@ meanings:
     postgresql: VAR_SAMP, VARIANCE
     duckdb: VAR_SAMP, VARIANCE
     clickhouse: VAR_SAMP
+  - meaning: median
+    arguments: 1
+    sqlite: MEDIAN
+    duckdb: MEDIAN
+    clickhouse: median
+  - meaning: count of the bits at 1
+    arguments: 1
+    mysql: BIT_COUNT
+    mariadb: BIT_COUNT
+    duckdb: BIT_COUNT
+    clickhouse: bitCount

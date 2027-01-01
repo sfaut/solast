@@ -60,6 +60,63 @@ pub(crate) enum Call<'a> {
         null: bool,
         values: &'a [Argument],
     },
+    /// Limits of `unit` between two moments: `DATEDIFF(to, from)` of MySQL,
+    /// `date_diff('day', from, to)` of DuckDB and ClickHouse.
+    DateDiff {
+        unit: Unit,
+        /// Of MySQL, where a text can stand for a date.
+        texts: bool,
+        from: &'a Expr,
+        to: &'a Expr,
+    },
+    /// `TIME(value)`, `TIMESTAMP(value)` and `TIMESTAMP(value, added)` of
+    /// MySQL: a conversion.
+    Moment {
+        time: bool,
+        value: &'a Expr,
+        added: Option<&'a Expr>,
+    },
+    /// `CHAR(65, 66)`: the characters of these codes.
+    Characters {
+        /// A code over 127 is a byte, but in SQLite.
+        bytes: bool,
+        codes: &'a [Argument],
+    },
+    /// `BIT_COUNT(value)`.
+    BitCount { value: &'a Expr },
+    /// `MEDIAN(value)`, an aggregate.
+    Median { value: &'a Expr },
+    /// `mode(value)` of DuckDB, an aggregate.
+    Mode { value: &'a Expr },
+    /// `JSON_SET(json, path, value, path, value...)`.
+    JsonChange {
+        change: JsonChange,
+        /// Is a value a text in JSON, as in DuckDB, or the value itself?
+        json: bool,
+        /// Has the engine booleans? `1 = 1` is the number 1 in SQLite.
+        booleans: bool,
+        arguments: &'a [Argument],
+    },
+    /// `ST_GeomFromText(text)`.
+    Geometry { text: &'a Expr },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unit {
+    Day,
+    /// Seven days, in DuckDB.
+    Week,
+    /// The Mondays between, in ClickHouse.
+    Monday,
+    Month,
+    Year,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum JsonChange {
+    Set,
+    Insert,
+    Replace,
 }
 
 /// First day of the week, and its number.
@@ -315,7 +372,112 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 value: values[0],
             })
         }
+        "DATEDIFF" if mysql && words == ["", ""] => {
+            // `20240229` is a date there, and a count of days elsewhere.
+            let dates = values.iter().all(|value| number(value).is_none());
+            dates.then_some(Call::DateDiff {
+                unit: Unit::Day,
+                texts: true,
+                from: values[1],
+                to: values[0],
+            })
+        }
+        "DATEDIFF" | "DATE_DIFF"
+            if matches!(engine, DuckDb | ClickHouse) && words == ["", "", ""] =>
+        {
+            let unit = match &values[0].kind {
+                // `dateDiff(day, a, b)`.
+                ExprKind::Column(column) if engine == ClickHouse => column.last().value.as_str(),
+                _ => string(values[0])?,
+            };
+            let unit = match unit.to_ascii_lowercase().as_str() {
+                "day" | "days" | "d" => Unit::Day,
+                "week" | "weeks" if engine == DuckDb => Unit::Week,
+                "week" | "weeks" => Unit::Monday,
+                "month" | "months" => Unit::Month,
+                "year" | "years" => Unit::Year,
+                _ => return None,
+            };
+            Some(Call::DateDiff {
+                unit,
+                texts: false,
+                from: values[1],
+                to: values[2],
+            })
+        }
+        "TIME" | "TIMESTAMP"
+            if mysql && (words == [""] || name == "TIMESTAMP" && words == ["", ""]) =>
+        {
+            let time = name == "TIME";
+            // `TIME('101112')` is 10:11:12: no other engine reads it so.
+            let read = string(values[0]).is_none_or(|text| !time || text.contains(':'));
+            let numbers = values.iter().any(|value| number(value).is_some());
+            (read && !numbers).then_some(Call::Moment {
+                time,
+                value: values[0],
+                added: values.get(1).copied(),
+            })
+        }
+        "CHAR"
+            if matches!(engine, MySql | MariaDb | Sqlite | ClickHouse)
+                && words.iter().all(|word| word.is_empty()) =>
+        {
+            Some(Call::Characters {
+                bytes: engine != Sqlite,
+                codes: &arguments.list,
+            })
+        }
+        "BIT_COUNT" if (mysql || engine == DuckDb) && words == [""] => {
+            Some(Call::BitCount { value: values[0] })
+        }
+        "MEDIAN" if matches!(engine, Sqlite | DuckDb | ClickHouse) && words == [""] => {
+            Some(Call::Median { value: values[0] })
+        }
+        "MODE" if engine == DuckDb && words == [""] => Some(Call::Mode { value: values[0] }),
+        "JSON_SET" | "JSON_INSERT" | "JSON_REPLACE"
+            if (mysql || matches!(engine, Sqlite | DuckDb))
+                && values.len() >= 3
+                && values.len() % 2 == 1 =>
+        {
+            Some(Call::JsonChange {
+                change: match name.as_str() {
+                    "JSON_SET" => JsonChange::Set,
+                    "JSON_INSERT" => JsonChange::Insert,
+                    _ => JsonChange::Replace,
+                },
+                json: engine == DuckDb,
+                booleans: engine != Sqlite,
+                arguments: &arguments.list,
+            })
+        }
+        "ST_GEOMFROMTEXT" | "ST_GEOMETRYFROMTEXT" if mysql && words == [""] => {
+            Some(Call::Geometry { text: values[0] })
+        }
         _ => None,
+    }
+}
+
+/// Is the call to write for `target`? The others keep their own name, and
+/// what `meanings.yaml` and `differences.yaml` tell of it.
+pub(crate) fn is_to_write(call: &Call<'_>, source: Engine, target: Dialect) -> bool {
+    let engine = target.engine();
+    match *call {
+        Call::DateDiff { unit, .. } => {
+            // Year and month of a date are two calls there: the argument
+            // would be computed twice.
+            let twice = unit == Unit::Month && matches!(engine, PostgreSql | Sqlite);
+            let same = source == engine || source.is_mysql_family() && engine.is_mysql_family();
+            !same && !twice && (unit != Unit::Monday || engine == DuckDb)
+        }
+        Call::Moment { .. } => matches!(engine, PostgreSql | DuckDb),
+        Call::BitCount { .. } | Call::Median { .. } | Call::Mode { .. } => engine == PostgreSql,
+        Call::JsonChange { .. } => match engine {
+            DuckDb => is_known("json_set", target),
+            MySql | MariaDb | Sqlite => true,
+            PostgreSql | ClickHouse => false,
+        },
+        Call::Geometry { .. } => engine == DuckDb && is_known("st_astext", target),
+        _ => true,
     }
 }
 
@@ -539,6 +701,211 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             pieces.push(Text(after));
             pieces
         }
+        Call::DateDiff {
+            unit,
+            texts,
+            from,
+            to,
+        } => {
+            // The engines that count from the last date, then the others.
+            let (before, between, after) = match (engine, unit) {
+                (MySql | MariaDb, Unit::Day) => ("DATEDIFF(", ", ", ")"),
+                (MySql | MariaDb, Unit::Week) => ("(DATEDIFF(", ", ", ") DIV 7)"),
+                (MySql | MariaDb, Unit::Month) => (
+                    "PERIOD_DIFF(DATE_FORMAT(",
+                    ", '%Y%m'), DATE_FORMAT(",
+                    ", '%Y%m'))",
+                ),
+                // `YEAR` has no sign in MySQL 26.10: nothing goes under 0.
+                (MySql | MariaDb, Unit::Year) => {
+                    ("(CAST(YEAR(", ") AS SIGNED) - CAST(YEAR(", ") AS SIGNED))")
+                }
+                (PostgreSql, Unit::Day) => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
+                (PostgreSql, Unit::Week) => ("((CAST(", " AS DATE) - CAST(", " AS DATE)) / 7)"),
+                (PostgreSql, Unit::Year) => (
+                    "CAST(EXTRACT(YEAR FROM ",
+                    ") - EXTRACT(YEAR FROM ",
+                    ") AS INTEGER)",
+                ),
+                (Sqlite, Unit::Day) => (
+                    "CAST(julianday(date(",
+                    ")) - julianday(date(",
+                    ")) AS INTEGER)",
+                ),
+                (Sqlite, Unit::Week) => (
+                    "(CAST(julianday(date(",
+                    ")) - julianday(date(",
+                    ")) AS INTEGER) / 7)",
+                ),
+                (Sqlite, Unit::Year) => ("(strftime('%Y', ", ") - strftime('%Y', ", "))"),
+                (DuckDb | ClickHouse, _) => {
+                    let (before, after) = match (engine, unit) {
+                        (_, Unit::Day) => ("date_diff('day', ", ")"),
+                        (_, Unit::Month) => ("date_diff('month', ", ")"),
+                        (_, Unit::Year) => ("date_diff('year', ", ")"),
+                        (ClickHouse, Unit::Week) => ("intDiv(date_diff('day', ", "), 7)"),
+                        _ => ("date_diff('week', ", ")"),
+                    };
+                    let (open, close) = match (engine, unit) {
+                        (DuckDb, Unit::Monday) => ("date_trunc('week', ", ")"),
+                        // A text is no date there.
+                        (DuckDb, _) if texts => ("CAST(", " AS DATE)"),
+                        (_, _) if texts => ("toDate32(", ")"),
+                        _ => ("", ""),
+                    };
+                    return Some(vec![
+                        exact(&format!("{before}{open}")),
+                        Argument(from),
+                        exact(&format!("{close}, {open}")),
+                        Argument(to),
+                        exact(&format!("{close}{after}")),
+                    ]);
+                }
+                _ => return None,
+            };
+            // `%Y` and `%m` count with their case.
+            vec![
+                exact(before),
+                Argument(to),
+                exact(between),
+                Argument(from),
+                exact(after),
+            ]
+        }
+        Call::Moment {
+            time,
+            value,
+            added: None,
+        } => {
+            let after = if time { " AS TIME)" } else { " AS TIMESTAMP)" };
+            vec![Text("CAST("), Argument(value), Text(after)]
+        }
+        Call::Moment {
+            value,
+            added: Some(added),
+            ..
+        } => {
+            // DuckDB makes no interval of a time.
+            let (before, after) = if engine == DuckDb && string(added).is_none() {
+                (" AS TIMESTAMP) + CAST(CAST(", " AS TEXT) AS INTERVAL))")
+            } else {
+                (" AS TIMESTAMP) + CAST(", " AS INTERVAL))")
+            };
+            vec![
+                Text("(CAST("),
+                Argument(value),
+                Text(before),
+                Argument(added),
+                Text(after),
+            ]
+        }
+        Call::Characters { codes, .. } if !matches!(engine, PostgreSql | DuckDb) => {
+            let name = if engine == ClickHouse {
+                exact("char(")
+            } else {
+                Text("CHAR(")
+            };
+            let mut pieces = vec![name];
+            for (place, code) in codes.iter().enumerate() {
+                if place > 0 {
+                    pieces.push(Text(", "));
+                }
+                pieces.push(Argument(&code.value));
+            }
+            pieces.push(Text(")"));
+            pieces
+        }
+        Call::Characters { codes, .. } => {
+            let mut pieces = Vec::new();
+            for (place, code) in codes.iter().enumerate() {
+                let before = match place {
+                    0 if codes.len() > 1 => "(CHR(",
+                    0 => "CHR(",
+                    _ => ") || CHR(",
+                };
+                pieces.extend([Text(before), Argument(&code.value)]);
+            }
+            pieces.push(Text(if codes.len() > 1 { "))" } else { ")" }));
+            pieces
+        }
+        Call::BitCount { value } => {
+            let (before, after) = if is_known("bit_count", target) {
+                ("BIT_COUNT(CAST(CAST(", " AS BIGINT) AS BIT(64)))")
+            } else {
+                (
+                    "LENGTH(REPLACE(CAST(CAST(CAST(",
+                    " AS BIGINT) AS BIT(64)) AS TEXT), '0', ''))",
+                )
+            };
+            vec![Text(before), Argument(value), Text(after)]
+        }
+        Call::Median { value } => vec![
+            Text("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY "),
+            Argument(value),
+            Text(")"),
+        ],
+        Call::Mode { value } => vec![
+            Text("MODE() WITHIN GROUP (ORDER BY "),
+            Argument(value),
+            Text(")"),
+        ],
+        Call::JsonChange {
+            change,
+            json,
+            booleans,
+            arguments,
+        } => {
+            let name = match change {
+                JsonChange::Set => "JSON_SET(",
+                JsonChange::Insert => "JSON_INSERT(",
+                JsonChange::Replace => "JSON_REPLACE(",
+            };
+            let calls = if engine == DuckDb {
+                arguments.len() / 2
+            } else {
+                1
+            };
+            let mut pieces = vec![Text(name); calls];
+            pieces.push(Argument(&arguments[0].value));
+            for pair in arguments[1..].chunks(2) {
+                let value = &pair[1].value;
+                // `1 = 1` is true in the JSON of the others, and 1 in that
+                // of SQLite.
+                let (open, close) = match engine {
+                    _ if json || !is_boolean(value) || booleans == (engine != Sqlite) => ("", ""),
+                    Sqlite => ("json(CASE ", " WHEN 1 THEN 'true' WHEN 0 THEN 'false' END)"),
+                    MySql | MariaDb => ("CAST(", " AS SIGNED)"),
+                    _ => ("CAST(", " AS INTEGER)"),
+                };
+                let (before, after) = match engine {
+                    // The JSON of NULL is NULL there, and the whole with it.
+                    DuckDb if json => ("", ""),
+                    DuckDb if string(value).is_some() || number(value).is_some() => {
+                        ("to_json(", ")")
+                    }
+                    DuckDb => ("coalesce(to_json(", "), 'null')"),
+                    _ if !json => ("", ""),
+                    MySql => ("CAST(", " AS JSON)"),
+                    MariaDb => ("JSON_EXTRACT(", ", '$')"),
+                    _ => ("json(", ")"),
+                };
+                // One path by call in DuckDB.
+                let end = if engine == DuckDb { ")" } else { "" };
+                pieces.extend([
+                    Text(", "),
+                    Argument(&pair[0].value),
+                    Text(", "),
+                    Exact(format!("{before}{open}")),
+                    Argument(value),
+                    Exact(format!("{close}{after}{end}")),
+                ]);
+            }
+            if engine != DuckDb {
+                pieces.push(Text(")"));
+            }
+            pieces
+        }
+        Call::Geometry { text } => vec![Text("CAST("), Argument(text), Text(" AS GEOMETRY)")],
         Call::Digest { digest, value } => {
             let (before, after) = match (engine, digest) {
                 (ClickHouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
@@ -645,10 +1012,62 @@ pub(crate) fn differences(
                 ));
             }
         }
-        Call::StartOfMonth { .. }
-        | Call::DayOfWeek { .. }
-        | Call::Digest { .. }
-        | Call::Concat { .. } => {}
+        Call::Characters { bytes, codes } => {
+            let chr = matches!(target, PostgreSql | DuckDb);
+            let target_bytes = !chr && target != Sqlite;
+            let sure = |code: u64| match (bytes, target_bytes) {
+                // The codes over 255 are several bytes in MySQL.
+                (true, true) => code < 256,
+                (false, false) => code > 0,
+                _ => (1..128).contains(&code),
+            };
+            let same = source.is_mysql_family() && target.is_mysql_family();
+            if !same && !codes.iter().all(|one| number(&one.value).is_some_and(sure)) {
+                found.push((
+                    WarningKind::DifferentValue,
+                    format!("CHAR of a NULL or of a code over 127 does not give the same characters in {source} and {target}"),
+                ));
+            }
+        }
+        Call::BitCount { value } if source == DuckDb && number(value).is_none() => {
+            found.push((
+                WarningKind::DifferentValue,
+                format!("BIT_COUNT of a number under 0 counts the bits of its type in {source}, and 64 bits in {target}"),
+            ));
+        }
+        Call::Mode { .. } => found.push((
+            WarningKind::DifferentValue,
+            format!("MODE does not choose the same one in {source} and {target} among values as frequent"),
+        )),
+        Call::JsonChange {
+            change,
+            json,
+            arguments,
+            ..
+        } => {
+            // `$.a.b`: `$.a` may lack; `$[9]`: after the last one.
+            let one = |path: &Argument| {
+                string(&path.value)
+                    .is_some_and(|path| !path.contains('[') && path.matches('.').count() < 2)
+            };
+            if mysql
+                && change != JsonChange::Replace
+                && !arguments[1..].iter().step_by(2).all(one)
+            {
+                found.push((
+                    WarningKind::DifferentValue,
+                    format!("JSON_SET and JSON_INSERT do not add the same in {source} and {target} where a path lacks its parent, or goes after the end of an array"),
+                ));
+            }
+            let text = |value: &Argument| string(&value.value).is_some();
+            if json && target != DuckDb && !arguments[2..].iter().step_by(2).all(text) {
+                found.push((
+                    WarningKind::DifferentValue,
+                    format!("JSON_SET and its like give NULL with a NULL value in {source}, and put a null in {target}"),
+                ));
+            }
+        }
+        _ => {}
     }
     found
 }
@@ -831,6 +1250,33 @@ fn is_operand(expr: &Expr) -> bool {
                 ..
             }
     )
+}
+
+/// Is it a comparison, or `TRUE`?
+fn is_boolean(expr: &Expr) -> bool {
+    use crate::tree::{BinaryOperator as B, LogicalOperator, UnaryOperator};
+    match &expr.kind {
+        ExprKind::Nested(inner) => is_boolean(inner),
+        ExprKind::Literal(Literal::Boolean(_))
+        | ExprKind::Is { .. }
+        | ExprKind::Between { .. }
+        | ExprKind::In { .. }
+        | ExprKind::Like { .. } => true,
+        ExprKind::Logical { operator, .. } => *operator != LogicalOperator::Concat,
+        ExprKind::Unary { operator, .. } => *operator == UnaryOperator::Not,
+        ExprKind::Binary { operator, .. } => matches!(
+            operator,
+            B::Equal
+                | B::NotEqual
+                | B::Less
+                | B::LessOrEqual
+                | B::Greater
+                | B::GreaterOrEqual
+                | B::NullSafeEqual
+                | B::NullSafeNotEqual
+        ),
+        _ => false,
+    }
 }
 
 /// Value of a string written as it is.

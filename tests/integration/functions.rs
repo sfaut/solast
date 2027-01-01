@@ -202,6 +202,8 @@ fn writes_a_function_with_others() {
             "concat(ifNull(toString(a), ''), 'x')",
         ),
         (MySql, DuckDb, "DAYOFWEEK(a)", "(dayofweek(a) + 1)"),
+        (DuckDb, ClickHouse, "MEDIAN(a)", "median(a)"),
+        (MySql, ClickHouse, "BIT_COUNT(a)", "bitCount(a)"),
         (
             MySql,
             PostgreSql,
@@ -220,6 +222,230 @@ fn writes_a_function_with_others() {
     ] {
         let result = written(from, to, call, DEFAULT);
         assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+}
+
+#[test]
+fn writes_a_difference_of_dates() {
+    for (from, to, call, expected) in [
+        (MySql, MariaDb, "DATEDIFF(a, b)", "DATEDIFF(a, b)"),
+        (
+            MySql,
+            PostgreSql,
+            "DATEDIFF(a, b)",
+            "(CAST(a AS DATE) - CAST(b AS DATE))",
+        ),
+        (
+            MySql,
+            Sqlite,
+            "DATEDIFF(a, b)",
+            "CAST(julianday(date(a)) - julianday(date(b)) AS INTEGER)",
+        ),
+        // The first date comes first there.
+        (
+            MySql,
+            DuckDb,
+            "DATEDIFF(a, b)",
+            "date_diff('day', CAST(b AS DATE), CAST(a AS DATE))",
+        ),
+        (
+            MySql,
+            ClickHouse,
+            "DATEDIFF(a, b)",
+            "date_diff('day', toDate32(b), toDate32(a))",
+        ),
+        (DuckDb, MySql, "datediff('day', a, b)", "DATEDIFF(b, a)"),
+        (
+            DuckDb,
+            MariaDb,
+            "date_diff('month', a, b)",
+            "PERIOD_DIFF(DATE_FORMAT(b, '%Y%m'), DATE_FORMAT(a, '%Y%m'))",
+        ),
+        (
+            DuckDb,
+            PostgreSql,
+            "date_diff('year', a, b)",
+            "CAST(EXTRACT(YEAR FROM b) - EXTRACT(YEAR FROM a) AS INTEGER)",
+        ),
+        (
+            ClickHouse,
+            DuckDb,
+            "dateDiff(day, a, b)",
+            "date_diff('day', a, b)",
+        ),
+        // Seven days in DuckDB, the Mondays in ClickHouse.
+        (
+            DuckDb,
+            ClickHouse,
+            "date_diff('week', a, b)",
+            "intDiv(date_diff('day', a, b), 7)",
+        ),
+        (
+            ClickHouse,
+            DuckDb,
+            "date_diff('week', a, b)",
+            "date_diff('week', date_trunc('week', a), date_trunc('week', b))",
+        ),
+    ] {
+        let result = write(from, to, &format!("{call}, 1"), DEFAULT).unwrap();
+        assert_eq!(
+            result.text,
+            format!("SELECT {expected}, 1 FROM t"),
+            "{call} for {to}"
+        );
+        assert_eq!(result.warnings, [], "{call} for {to}");
+    }
+}
+
+#[test]
+fn writes_what_another_engine_takes_otherwise() {
+    for (from, to, call, expected, told) in [
+        (MySql, PostgreSql, "TIME(a)", "CAST(a AS TIME)", false),
+        (
+            MySql,
+            PostgreSql,
+            "TIMESTAMP(a)",
+            "CAST(a AS TIMESTAMP)",
+            false,
+        ),
+        (
+            MySql,
+            PostgreSql,
+            "TIMESTAMP(a, '10:00:00')",
+            "(CAST(a AS TIMESTAMP) + CAST('10:00:00' AS INTERVAL))",
+            false,
+        ),
+        (
+            MySql,
+            PostgreSql,
+            "CHAR(72, 105)",
+            "(CHR(72) || CHR(105))",
+            false,
+        ),
+        (Sqlite, PostgreSql, "char(8364)", "chr(8364)", false),
+        // A byte there, a character here.
+        (MySql, PostgreSql, "CHAR(233)", "CHR(233)", true),
+        (Sqlite, ClickHouse, "char(233)", "char(233)", true),
+        (
+            MySql,
+            PostgreSql,
+            "BIT_COUNT(a)",
+            "BIT_COUNT(CAST(CAST(a AS BIGINT) AS BIT(64)))",
+            false,
+        ),
+        (
+            DuckDb,
+            PostgreSql,
+            "MEDIAN(a)",
+            "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a)",
+            false,
+        ),
+        (
+            DuckDb,
+            PostgreSql,
+            "MODE(a)",
+            "MODE() WITHIN GROUP (ORDER BY a)",
+            true,
+        ),
+        (
+            MySql,
+            DuckDb,
+            "ST_AsBinary(ST_GeomFromText(a))",
+            "ST_AsBinary(CAST(a AS GEOMETRY))",
+            false,
+        ),
+    ] {
+        let result = write(from, to, call, DEFAULT).unwrap();
+        assert_eq!(
+            result.text,
+            format!("SELECT {expected} FROM t"),
+            "{call} for {to}"
+        );
+        let kinds: Vec<_> = result.warnings.iter().map(|one| one.kind).collect();
+        let expected: &[_] = if told { &[DifferentValue] } else { &[] };
+        assert_eq!(kinds, expected, "{call} for {to}");
+    }
+    // `BIT_COUNT` came with PostgreSQL 14.
+    let script = Script::new("SELECT BIT_COUNT(a)", Dialect::latest(MySql));
+    let target = Dialect::parse(PostgreSql, "13.23").unwrap();
+    assert_eq!(
+        script.write_for(target, DEFAULT).unwrap().text,
+        "SELECT LENGTH(REPLACE(CAST(CAST(CAST(a AS BIGINT) AS BIT(64)) AS TEXT), '0', ''))"
+    );
+}
+
+#[test]
+fn writes_a_change_of_json() {
+    for (from, to, call, expected, told) in [
+        // One path by call, and JSON values.
+        (
+            MySql,
+            DuckDb,
+            "JSON_SET(a, '$.b', 1, '$.c', d)",
+            "JSON_SET(JSON_SET(a, '$.b', to_json(1)), '$.c', coalesce(to_json(d), 'null'))",
+            false,
+        ),
+        (
+            DuckDb,
+            MySql,
+            "json_set(a, '$.b', '9')",
+            "json_set(a, '$.b', CAST('9' AS JSON))",
+            false,
+        ),
+        (
+            DuckDb,
+            MariaDb,
+            "json_set(a, '$.b', '9')",
+            "json_set(a, '$.b', JSON_EXTRACT('9', '$'))",
+            false,
+        ),
+        // SQLite has no boolean.
+        (
+            MySql,
+            Sqlite,
+            "JSON_SET(a, '$.b', TRUE)",
+            "JSON_SET(a, '$.b', json(CASE TRUE WHEN 1 THEN 'true' WHEN 0 THEN 'false' END))",
+            false,
+        ),
+        (
+            Sqlite,
+            MySql,
+            "JSON_SET(a, '$.b', c = 1)",
+            "JSON_SET(a, '$.b', CAST(c = 1 AS SIGNED))",
+            false,
+        ),
+        (
+            MySql,
+            Sqlite,
+            "JSON_SET(a, '$.b', c)",
+            "JSON_SET(a, '$.b', c)",
+            false,
+        ),
+        // `$.b` may lack.
+        (
+            MySql,
+            Sqlite,
+            "JSON_SET(a, '$.b.c', 1)",
+            "JSON_SET(a, '$.b.c', 1)",
+            true,
+        ),
+        (
+            MySql,
+            Sqlite,
+            "JSON_REPLACE(a, '$.b.c', 1)",
+            "JSON_REPLACE(a, '$.b.c', 1)",
+            false,
+        ),
+    ] {
+        let result = write(from, to, call, DEFAULT).unwrap();
+        assert_eq!(
+            result.text,
+            format!("SELECT {expected} FROM t"),
+            "{call} for {to}"
+        );
+        let kinds: Vec<_> = result.warnings.iter().map(|one| one.kind).collect();
+        let expected: &[_] = if told { &[DifferentValue] } else { &[] };
+        assert_eq!(kinds, expected, "{call} for {to}");
     }
 }
 

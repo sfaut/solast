@@ -593,7 +593,9 @@ impl<'a> Writer<'a> {
         let ExprKind::Function(function) = &expr.kind else {
             return false;
         };
-        let Some(call) = functions::read(function, self.source) else {
+        let call = functions::read(function, self.source)
+            .filter(|call| functions::is_to_write(call, self.source.engine(), self.target));
+        let Some(call) = call else {
             return false;
         };
         // `/*!80000 , 3 */`: what the server reads depends on its version.
@@ -666,7 +668,9 @@ impl<'a> Writer<'a> {
         let meaning = functions::meaning(function, source).filter(|one| one.is_in(self.target));
         if let Some(meaning) = meaning
             && let Some(new) = meaning.name(&name.value, self.target, self.options.canonical)
-            && !new.eq_ignore_ascii_case(&name.value)
+            // `MEDIAN` is `median` in ClickHouse, where the case counts.
+            && !(new.eq_ignore_ascii_case(&name.value)
+                && functions::is_known(&name.value, self.target))
         {
             let small = !name.value.contains(|c: char| c.is_ascii_uppercase());
             let any_case = !new.contains(|c: char| c.is_ascii_lowercase());

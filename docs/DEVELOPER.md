@@ -48,13 +48,13 @@ A server can read a text without running it: with a last `)` added, it reads the
 `functions.rs` gives a function one canonical form, and each engine its spelling: six engines, never thirty pairs.
 
 1. Compare the **values** on the servers, oldest and latest version, with NULL, an empty string, accents, and the ends of what the function takes.
-2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused.
+2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused. `is_to_write` leaves a call to its name for the targets that need nothing else.
 3. What differs goes to `differences`, with a `WarningKind`. What depends on a value that is not written in the text is told too.
 4. Add its lines to `tests/integration/functions.rs`.
 
 When only the name changes, a line of `functions/meanings.yaml` is enough: the names that each engine gives to one meaning.
 
-`tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the names of `meanings.yaml`. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings.yaml`, or for a new version; its head tells how.
+`tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the names of `meanings.yaml`. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings.yaml`, or for a new version; its head tells how. A function that `functions.rs` writes by itself is in its `LEFT_OUT`, or in its `WRITTEN` when it is for some engines alone.
 
 The other functions are written as they are, with a warning when the target has none of their name in `functions/<engine>.yaml`. The head of each file tells how its names were asked, and to which versions: a new version is asked the same way.
 
