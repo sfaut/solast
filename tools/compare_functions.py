@@ -49,9 +49,18 @@ LEFT_OUT = re.compile(
     |merge.*|.*dictionary|hostname|transaction_timestamp|statement_timestamp|clock_timestamp|timeofday|encrypt|row|cast
     |convert|convert_tz|if|interval|unnest|glob|like|like_escape|date_add|date_sub|adddate|subdate|timestampadd
     |timestampdiff|extract|grouping|rollup|cube|range|generate_.*|typeof|get_format|highlight|query.*|concat
-    |substring|substr|mid|trim|ltrim|rtrim|btrim|position|locate|instr|strpos)$""",
+    |char|datediff|json_(set|insert|replace)|substring|substr|mid|trim|ltrim|rtrim|btrim|position|locate|instr|strpos)$""",
     re.VERBOSE,
 )
+
+# Written by src/functions.rs for these engines alone: no pair to compare.
+WRITTEN = {
+    "time": {"postgresql", "duckdb"},
+    "timestamp": {"postgresql", "duckdb"},
+    "bit_count": {"postgresql"},
+    "median": {"postgresql"},
+    "mode": {"postgresql"},
+}
 
 DAY, MOMENT = "DATE '2024-02-29'", "TIMESTAMP '2026-12-31 23:59:58'"
 JSON, OTHER_JSON = """'{"a": 1, "b": [1, 2]}'""", """'{"a": 2, "c": "x"}'"""
@@ -134,6 +143,21 @@ def calls_of(name):
         yield (arguments.count(",") + 1 if arguments else 0), arguments, f" {WINDOW} FROM {WINDOW_ROWS}"
 
 
+def spelled(engine, query):
+    """A query with the constants that the engine writes its own way."""
+    if engine == "postgresql":
+        for one in (LIST, OTHER_LIST, NESTED):
+            query = query.replace(one, f"ARRAY{one}")
+    if engine == "sqlite":
+        query = re.sub(r"\b(DATE|TIMESTAMP) '", "'", query)
+    if engine == "duckdb":
+        query = re.sub(r"ST_GeomFromText\(('[^']*')\)", r"CAST(\1 AS GEOMETRY)", query)
+    if engine == "clickhouse":
+        for word, name in (("POINT", "Point"), ("POLYGON", "Polygon"), ("LINESTRING", "LineString")):
+            query = query.replace(f"ST_GeomFromText('{word}", f"readWKT{name}('{word}")
+    return query
+
+
 def ask(engine, command, queries):
     """Rows of each query, or None for an error."""
     if engine == "sqlite":
@@ -193,6 +217,9 @@ def plain(value):
             pass
     if re.fullmatch(r"\{[^:]*\}", value):  # An array of PostgreSQL.
         value = f"[{value[1:-1]}]"
+    # The bytes, that DuckDB writes `\\xF0`, and NUL `\\x00`.
+    value = re.sub(r"[\x00-\x1f\x7f]", lambda one: f"\\x{ord(one[0]):02x}", value)
+    value = re.sub(r"\\x[0-9A-F]{2}", lambda one: one[0].lower(), value)
     if value[:1] in "[{":
         value = re.sub(r"[\s'\"]", "", value)
     return re.sub(r"(\.0+)?(\+00)?$", "", re.sub(r" 00:00:00(\.0+)?(\+00)?$", "", value))
@@ -238,6 +265,13 @@ def differences(label, names, values, pairs):
     return cases, [pair for pair in pairs if pair not in compared]
 
 
+def own(name):
+    """Engines for which Solast does not keep the name."""
+    if name == "octet_length":  # Of bytes alone in DuckDB: meanings.yaml.
+        return {"duckdb"}
+    return WRITTEN.get(name, set())
+
+
 def grouped(rows):
     """Engines that give the same value, with this value."""
     groups = []
@@ -281,12 +315,7 @@ def main():
         wanted = {names[engine] for _, _, _, names in entries if engine in names}
         wanted |= {name for one in meanings for name in one.get(engine, [])}
         keys = [(name, arguments, after) for name in sorted(wanted) for _, arguments, after in calls_of(name)]
-        queries = [f"SELECT '=', {name}({arguments}){after}" for name, arguments, after in keys]
-        if engine == "postgresql":
-            for one in (LIST, OTHER_LIST, NESTED):
-                queries = [query.replace(one, f"ARRAY{one}") for query in queries]
-        if engine == "sqlite":
-            queries = [re.sub(r"\b(DATE|TIMESTAMP) '", "'", query) for query in queries]
+        queries = [spelled(engine, f"SELECT '=', {name}({arguments}){after}") for name, arguments, after in keys]
         answers = dict(zip(keys, ask(engine, commands[engine], queries)))
         # DISTINCT gives a list in no order, another one at each call.
         for key, rows in answers.items():
@@ -313,7 +342,7 @@ def main():
         versions[engine] = ask(engine, commands[engine], ["SELECT '=', version()"])[0][0].split("-")[0].split(" ")[-1 if engine != "postgresql" else 1].lstrip("v")
     lines, missing, count = [], [], collections.Counter()
     for kind, name, arguments, names in entries:
-        pairs = [(a, b) for i, a in enumerate(names) for b in list(names)[i + 1:]]
+        pairs = [(a, b) for i, a in enumerate(names) for b in list(names)[i + 1:] if not {a, b} & own(name)]
         cases, never = differences(name, names, values, pairs)
         if arguments is not None:
             cases = [case for case in cases if case[0] == arguments]
