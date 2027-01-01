@@ -12,7 +12,7 @@
 use crate::dialect::{Dialect, Engine};
 use crate::edit::{Edit, Edited, quote_name};
 use crate::forms::missing;
-use crate::functions::{self, Call, Piece};
+use crate::functions::{self, Piece};
 use crate::outline::{CALL, outline};
 use crate::script::Script;
 use crate::token::{Span, StringKind, Token, TokenKind};
@@ -593,8 +593,9 @@ impl<'a> Writer<'a> {
         let ExprKind::Function(function) = &expr.kind else {
             return false;
         };
-        let call = functions::read(function, self.source)
-            .filter(|call| functions::is_to_write(call, self.source.engine(), self.target));
+        let call = functions::read(function, self.source).filter(|call| {
+            functions::is_to_write(call, function, self.source.engine(), self.target)
+        });
         let Some(call) = call else {
             return false;
         };
@@ -618,13 +619,6 @@ impl<'a> Writer<'a> {
             self.refuse(expr.span);
             return true;
         };
-        // A digest that the target does not have stays as it is.
-        if let (Call::Digest { .. }, Piece::Text(before)) = (call, &pieces[0]) {
-            let name = before.split('(').next().unwrap_or_default();
-            if source != target && !functions::is_known(name, self.target) {
-                self.unknown(expr.span, name);
-            }
-        }
         let readable = functions::read(function, self.target) == Some(call);
         if let Some(pieces) = self.chosen(function, pieces, readable)
             && !self.is_written(expr, &pieces)

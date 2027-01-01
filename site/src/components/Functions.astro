@@ -23,7 +23,13 @@ const { of } = Astro.props
 const engines = Object.keys(ENGINES) as Engine[]
 const read = (file: string) => parse(readFileSync(`../functions/${file}.yaml`, 'utf-8'))
 
-/** One line per meaning, with the name written for each engine. */
+/** `LENGTH({a})` is its name alone; a calculation is whole, its arguments without their marks. */
+function shown(call: string): string {
+  const name = /^(\w+)\((\{\w\}(, )?)+\)$/.exec(call)?.[1]
+  return name ?? call.replace(/\{(\w)\}/g, '$1').replace(/\[(.*?\.\.\.)\]/, '$1')
+}
+
+/** One line per meaning, with what is written for each engine. */
 function meanings(): Line[] {
   const lines = new Map<string, Line>()
   for (const engine of engines) {
@@ -31,7 +37,7 @@ function meanings(): Line[] {
     for (const [title, { calls }] of Object.entries(all)) {
       const line = lines.get(title) ?? { title, code: false, groups: [] }
       lines.set(title, line)
-      const name = calls[0]!.split('(')[0]!
+      const name = shown(calls[0]!)
       const group = line.groups.find(({ value }) => value === name)
       if (group) group.engines.push(ENGINES[engine])
       else line.groups.push({ value: name, engines: [ENGINES[engine]] })
@@ -62,7 +68,7 @@ const lines = of === 'meanings' ? meanings() : differences()
   <thead>
     <tr>
       <th>{of === 'meanings' ? 'Meaning' : 'Call'}</th>
-      <th>{of === 'meanings' ? 'Name' : 'Value'}</th>
+      <th>{of === 'meanings' ? 'Written' : 'Value'}</th>
     </tr>
   </thead>
   <tbody>

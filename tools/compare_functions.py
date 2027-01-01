@@ -59,7 +59,6 @@ WRITTEN = {
     "time": {"postgresql", "duckdb"},
     "timestamp": {"postgresql", "duckdb"},
     "bit_count": {"postgresql"},
-    "median": {"postgresql"},
     "mode": {"postgresql"},
 }
 
@@ -113,17 +112,34 @@ def read_functions(engine):
 
 
 def read_meanings():
-    """Meaning, count of arguments, and names of each engine."""
+    """Meaning, count of arguments (None for any one), and calls of each engine."""
     meanings = {}
     for engine in ENGINES:
         text = (FOLDER / f"{engine}.yaml").read_text("utf-8")
         for line in text.split("\nmeanings:\n")[1].split("\nfunctions:\n")[0].splitlines():
             if found := re.fullmatch(r"  (\S.*):", line):
                 one = meanings.setdefault(found[1], {"meaning": found[1]})
-            elif found := re.fullmatch(r"      - (\w+)\((.*)\)", line):
-                one["arguments"] = found[2].count("{")
+            elif found := re.fullmatch(r"      - (.+)", line):
+                one["arguments"] = None if "...]" in found[1] else len(set(re.findall(r"\{\w\}", found[1])))
                 one.setdefault(engine, []).append(found[1])
     return list(meanings.values())
+
+
+def filled(call, arguments):
+    """A name or a call of `meanings`, with its arguments; None when it takes another count."""
+    if "{" not in call:
+        return f"{call}({arguments})"
+    values = re.findall(r"(?:'[^']*'|\([^()]*\)|\[(?:[^\[\]]|\[[^\]]*\])*\]|[^,'(\[])+", arguments)
+    values = [value.strip() for value in values]
+    if each := re.search(r"\[(.*?)([ ,|]+)\.\.\.\]", call):
+        written = each[2].join(each[1].replace("{a}", value) for value in values)
+        return call.replace(each[0], written) if values else None
+    places = sorted(set(re.findall(r"\{\w\}", call)))
+    if len(places) != len(values) or values[0].startswith("DISTINCT") and not call.endswith("({a})"):
+        return None
+    for place, value in zip(places, values):
+        call = call.replace(place, value)
+    return call
 
 
 def calls_of(name):
@@ -132,6 +148,9 @@ def calls_of(name):
         # What has a sense for some functions alone.
         first = "".join(arguments[:1])
         if any(first in some and not re.search(names, name.lower()) for some, names in ONLY.items()):
+            continue
+        # Of lists, CONCAT joins the items: another function.
+        if name.startswith("concatenation") and arguments[:1] == (LIST,):
             continue
         yield len(arguments), ", ".join(arguments), ""
     for arguments in ON_ROWS:
@@ -314,7 +333,8 @@ def main():
         wanted = {names[engine] for _, _, _, names in entries if engine in names}
         wanted |= {name for one in meanings for name in one.get(engine, [])}
         keys = [(name, arguments, after) for name in sorted(wanted) for _, arguments, after in calls_of(name)]
-        queries = [spelled(engine, f"SELECT '=', {name}({arguments}){after}") for name, arguments, after in keys]
+        keys = [key for key in keys if filled(*key[:2])]
+        queries = [spelled(engine, f"SELECT '=', {filled(name, arguments)}{after}") for name, arguments, after in keys]
         answers = dict(zip(keys, ask(engine, commands[engine], queries)))
         # DISTINCT gives a list in no order, another one at each call.
         for key, rows in answers.items():
@@ -332,9 +352,9 @@ def main():
             for other in one.get(engine, [])[1:]:
                 for count, arguments, after in calls_of(other):
                     a, b = (values[engine].get((name, arguments, after)) for name in (one[engine][0], other))
-                    if count == one["arguments"] and a is not None and b is not None and not same(a, b):
+                    if one["arguments"] in (None, count) and a is not None and b is not None and not same(a, b):
                         wrong += 1
-                        print(f"{engine}: {other}({arguments}) gives {b}, {one[engine][0]} {a}")
+                        print(f"{engine}: {filled(other, arguments)} gives {b}, {filled(one[engine][0], arguments)} {a}")
 
     versions = {"sqlite": sqlite3.sqlite_version}
     for engine in ENGINES[:3] + ENGINES[4:]:

@@ -28,6 +28,35 @@ meanings:
   median:
     calls:
       - MEDIAN({a})
+  start of the month:
+    comment: date applies the change after the value.
+    calls:
+      - date({a}, 'start of month')
+  day of the week, Sunday is 0:
+    comment: strftime('%w') counts from 0, Sunday, and gives a text, hence the CAST.
+    calls:
+      - CAST(strftime('%w', {a}) AS INTEGER)
+  day of the week, Sunday is 1:
+    comment: strftime('%w') counts from 0, Sunday, and gives a text, hence the CAST.
+    calls:
+      - (CAST(strftime('%w', {a}) AS INTEGER) + 1)
+  day of the week, Monday is 0:
+    comment: strftime('%w') counts from 0, Sunday; six days later, modulo 7, puts Monday at 0.
+    calls:
+      - ((CAST(strftime('%w', {a}) AS INTEGER) + 6) % 7)
+  day of the week, Monday is 1:
+    comment: strftime('%w') counts from 0, Sunday; six days later, modulo 7, puts Monday at 0.
+    calls:
+      - ((CAST(strftime('%w', {a}) AS INTEGER) + 6) % 7 + 1)
+  concatenation, NULL gives NULL:
+    comment: Each value becomes a text, then || joins them and gives NULL when one is NULL.
+    calls:
+      - ([CAST({a} AS TEXT) || ...])
+  concatenation, NULL is skipped:
+    comment: Before CONCAT, each value becomes a text, and a NULL an empty one.
+    calls:
+      - CONCAT([{a}, ...])
+      - ([coalesce(CAST({a} AS TEXT), '') || ...])
 
 functions:
   - abs

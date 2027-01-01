@@ -65,6 +65,46 @@ meanings:
   count of the bits at 1:
     calls:
       - BIT_COUNT({a})
+  start of the month:
+    comment: DATE_FORMAT puts the day at 01 and gives a string, hence the CAST.
+    calls:
+      - CAST(DATE_FORMAT({a}, '%Y-%m-01') AS DATE)
+  day of the week, Sunday is 0:
+    comment: DAYOFWEEK counts from 1, Sunday.
+    calls:
+      - (DAYOFWEEK({a}) - 1)
+  day of the week, Sunday is 1:
+    calls:
+      - DAYOFWEEK({a})
+  day of the week, Monday is 0:
+    calls:
+      - WEEKDAY({a})
+  day of the week, Monday is 1:
+    comment: WEEKDAY counts from 0, Monday.
+    calls:
+      - (WEEKDAY({a}) + 1)
+  MD5 in hexadecimal:
+    calls:
+      - MD5({a})
+  SHA1 in hexadecimal:
+    calls:
+      - SHA1({a})
+      - SHA({a})
+  SHA256 in hexadecimal:
+    comment: The second argument is the count of bits.
+    calls:
+      - SHA2({a}, 256)
+  geometry from its text:
+    calls:
+      - ST_GeomFromText({a})
+      - ST_GeometryFromText({a})
+  concatenation, NULL gives NULL:
+    calls:
+      - CONCAT([{a}, ...])
+  concatenation, NULL is skipped:
+    comment: CONCAT_WS skips the NULL, and puts an empty string between the others.
+    calls:
+      - CONCAT_WS('', [{a}, ...])
 
 functions:
   - abs

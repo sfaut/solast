@@ -45,28 +45,32 @@ A server can read a text without running it: with a last `)` added, it reads the
 
 ## Adding a function to the writing
 
-`functions.rs` gives a function one canonical form, and each engine its spelling: six engines, never thirty pairs.
-
-1. Compare the **values** on the servers, oldest and latest version, with NULL, an empty string, accents, and the ends of what the function takes.
-2. Add its variant to `Call`, the spellings that mean it to `read`, and that of each engine to `write`: each argument once, so that it is computed once. `None` where an engine has no equal: the call is refused. `is_to_write` leaves a call to its name for the targets that need nothing else.
-3. What differs goes to `differences`, with a `WarningKind`. What depends on a value that is not written in the text is told too.
-4. Add its lines to `tests/integration/functions.rs`.
-
-When only the name changes, `meanings` in `functions/<engine>.yaml` is enough:
+`functions/<engine>.yaml` tells how each engine writes a meaning: six engines, never thirty pairs.
 
 ```yaml
 meanings:
-  length in characters:
-    comment: LENGTH counts bytes.
+  start of the month:
+    comment: DATE_FORMAT puts the day at 01 and gives a string, hence the CAST.
     calls:
-      - CHAR_LENGTH({a})
-      - CHARACTER_LENGTH({a})
+      - CAST(DATE_FORMAT({a}, '%Y-%m-01') AS DATE)
+  concatenation, NULL gives NULL:
+    calls:
+      - CONCAT([{a}, ...])
 ```
 
 - A meaning has the same words in the file of each engine: that is the link between them. The build stops on a meaning that one engine alone has.
-- The first call is the one written, the others are read too. `{a}` and `{b}` are the arguments.
-- `comment`, on one line, explains the calculation, or what a name hides.
-- An engine without a meaning has no function for it: the call stays as it is, with its warnings.
+- The first call whose functions are in the version of the target is written. Those made of one function are read too: `SHA2({a}, 256)` is, `(DAYOFWEEK({a}) - 1)` is not.
+- `{a}` to `{d}` are the arguments, each one once, so that it is computed once. `[{a}, ...]` comes again for each argument, with what is before `...` between two; a string is written there without what goes around it.
+- `comment`, on one line, explains the calculation, or what a name hides. A calculation has one, or the build stops.
+- An engine without a meaning has no equal: the call stays as it is, with its warnings.
+
+To add one:
+
+1. Compare the **values** on the servers, oldest and latest version, with NULL, an empty string, accents, and the ends of what the function takes.
+2. Write it in the file of each engine that has it, and add its lines to `tests/integration/functions.rs`.
+3. Run `tools/compare_functions.py`.
+
+What does not fit there yet is in `functions.rs`: a variant of `Call`, its spellings in `read`, those of each engine in `write`, the targets that need it in `is_to_write`. What depends on the value of an argument goes to `differences`, with a `WarningKind`.
 
 `tools/compare_functions.py` calls on the servers the functions that several engines have under one name, and the calls of one meaning. It says when two names of one meaning differ, and writes `functions/differences.yaml`, which gives the `DifferentValue` warnings and the page of the site. Run it again after a change of `meanings`, or for a new version; its head tells how. A function that `functions.rs` writes by itself is in its `LEFT_OUT`, or in its `WRITTEN` when it is for some engines alone.
 

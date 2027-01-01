@@ -186,7 +186,7 @@ fn writes_a_function_with_others() {
             "CONCAT(a, ' ', b + 1)",
             "(CAST(a AS TEXT) || ' ' || CAST(b + 1 AS TEXT))",
         ),
-        (MySql, PostgreSql, "CONCAT('a', 'b')", "CONCAT('a', 'b')"),
+        (MySql, PostgreSql, "CONCAT('a', 'b')", "('a' || 'b')"),
         (MySql, ClickHouse, "CONCAT(a, b)", "CONCAT(a, b)"),
         (PostgreSql, DuckDb, "CONCAT(a, b)", "CONCAT(a, b)"),
         (
@@ -210,6 +210,13 @@ fn writes_a_function_with_others() {
             "WEEKDAY(a)",
             "(CAST(EXTRACT(ISODOW FROM a) AS INTEGER) - 1)",
         ),
+        // The small letters of the call, but in a string.
+        (
+            DuckDb,
+            PostgreSql,
+            "sha256(a)",
+            "encode(sha256(convert_to(a, 'UTF8')), 'hex')",
+        ),
         (MySql, ClickHouse, "DAYOFWEEK(a)", "toDayOfWeek(a, 3)"),
         (ClickHouse, MySql, "toDayOfWeek(a, 1)", "WEEKDAY(a)"),
         (PostgreSql, ClickHouse, "md5(a)", "lower(hex(MD5(a)))"),
@@ -222,6 +229,20 @@ fn writes_a_function_with_others() {
     ] {
         let result = written(from, to, call, DEFAULT);
         assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+}
+
+#[test]
+fn writes_the_first_call_that_the_version_has() {
+    let script = Script::new("SELECT CONCAT(a, 'x')", Dialect::latest(PostgreSql));
+    for (version, expected) in [
+        ("3.44.0", "SELECT CONCAT(a, 'x')"),
+        ("3.42.0", "SELECT (coalesce(CAST(a AS TEXT), '') || 'x')"),
+    ] {
+        let target = Dialect::parse(Sqlite, version).unwrap();
+        let written = script.write_for(target, DEFAULT).unwrap();
+        assert_eq!(written.text, expected, "{version}");
+        assert!(written.warnings.is_empty(), "{version}");
     }
 }
 

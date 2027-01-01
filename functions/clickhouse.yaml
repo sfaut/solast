@@ -68,6 +68,45 @@ meanings:
   count of the bits at 1:
     calls:
       - bitCount({a})
+  start of the month:
+    calls:
+      - toStartOfMonth({a})
+  day of the week, Sunday is 0:
+    comment: The second argument says the first day and its number.
+    calls:
+      - toDayOfWeek({a}, 2)
+  day of the week, Sunday is 1:
+    comment: The second argument says the first day and its number.
+    calls:
+      - toDayOfWeek({a}, 3)
+  day of the week, Monday is 0:
+    comment: The second argument says the first day and its number.
+    calls:
+      - toDayOfWeek({a}, 1)
+  day of the week, Monday is 1:
+    calls:
+      - toDayOfWeek({a})
+      - toDayOfWeek({a}, 0)
+      - DAYOFWEEK({a})
+  MD5 in hexadecimal:
+    comment: MD5 gives bytes, hence their digits, in small letters as in the other engines.
+    calls:
+      - lower(hex(MD5({a})))
+  SHA1 in hexadecimal:
+    comment: SHA1 gives bytes, hence their digits, in small letters as in the other engines.
+    calls:
+      - lower(hex(SHA1({a})))
+  SHA256 in hexadecimal:
+    comment: SHA256 gives bytes, hence their digits, in small letters as in the other engines.
+    calls:
+      - lower(hex(SHA256({a})))
+  concatenation, NULL gives NULL:
+    calls:
+      - CONCAT([{a}, ...])
+  concatenation, NULL is skipped:
+    comment: A NULL becomes an empty string; ifNull takes two values of one type, hence toString.
+    calls:
+      - CONCAT([ifNull(toString({a}), ''), ...])
 
 functions:
   - { name: abs, any_case: true }

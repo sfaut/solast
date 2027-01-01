@@ -68,6 +68,45 @@ meanings:
   count of the bits at 1:
     calls:
       - BIT_COUNT({a})
+  start of the month:
+    comment: date_trunc of a timestamp gives a timestamp, hence the CAST.
+    calls:
+      - CAST(date_trunc('month', {a}) AS DATE)
+  day of the week, Sunday is 0:
+    calls:
+      - dayofweek({a})
+      - weekday({a})
+  day of the week, Sunday is 1:
+    comment: dayofweek counts from 0, Sunday.
+    calls:
+      - (dayofweek({a}) + 1)
+  day of the week, Monday is 0:
+    comment: isodow counts from 1, Monday.
+    calls:
+      - (isodow({a}) - 1)
+  day of the week, Monday is 1:
+    calls:
+      - isodow({a})
+  MD5 in hexadecimal:
+    calls:
+      - MD5({a})
+  SHA1 in hexadecimal:
+    calls:
+      - SHA1({a})
+  SHA256 in hexadecimal:
+    calls:
+      - SHA256({a})
+  geometry from its text:
+    comment: The type reads the text by itself.
+    calls:
+      - CAST({a} AS GEOMETRY)
+  concatenation, NULL gives NULL:
+    comment: Each value becomes a text, then || joins them and gives NULL when one is NULL.
+    calls:
+      - ([CAST({a} AS TEXT) || ...])
+  concatenation, NULL is skipped:
+    calls:
+      - CONCAT([{a}, ...])
 
 functions:
   - abs

@@ -3,8 +3,8 @@
 //!
 //! The files hold lists of words under a category, each one a name, or a name
 //! with its bounds and its mark (`{ name: X, since: '1.2' }`, on one line or on several).
-//! Those of functions hold meanings too, each one with its calls and a comment
-//! on one line: that is all this reader knows.
+//! Those of functions hold meanings too, as docs/DEVELOPER.md tells: that is
+//! all this reader knows.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -70,89 +70,260 @@ fn functions() -> String {
     code + &meanings() + &differences()
 }
 
-/// A call that an engine has for a meaning.
-struct Call {
+/// Word of the grammar before a parenthesis: no function.
+const CAST: &str = "CAST";
+
+/// A meaning of a file, with its calls.
+struct Meaning {
     name: String,
-    arguments: usize,
+    comment: bool,
+    calls: Vec<String>,
 }
 
-/// Code of the table of the names of one meaning, from the `meanings` of each
-/// engine.
+/// Code of the table of the meanings, from those of each engine.
 fn meanings() -> String {
-    let mut all: Vec<(String, [Vec<Call>; 6])> = Vec::new();
+    let mut all: Vec<(String, [Vec<String>; 6])> = Vec::new();
+    let mut arguments: Vec<[bool; 5]> = Vec::new();
     for (place, engine) in ENGINES.iter().enumerate() {
         let path = format!("functions/{engine}.yaml");
         let text = fs::read_to_string(&path).expect("file of functions");
-        for (meaning, calls) in calls(&text, &path) {
-            let found = all.iter().position(|(one, _)| *one == meaning);
+        let (text, list) = text.split_once("\nfunctions:\n").expect("functions");
+        let known = read(&format!("functions:\n{list}"), &path);
+        let mut patterns = Vec::new();
+        for meaning in meanings_of(text, &path) {
+            let calls: Vec<Spelling> = meaning
+                .calls
+                .iter()
+                .map(|call| spelling(call, &known, *engine == "clickhouse", &path))
+                .collect();
+            for one in calls.iter().filter_map(|one| one.pattern.as_ref()) {
+                let new = !patterns.contains(one);
+                assert!(new, "{path}: {}: read under two meanings", meaning.name);
+                patterns.push(one.clone());
+            }
+            assert!(
+                meaning.comment || calls.iter().all(|one| one.pattern.is_some()),
+                "{path}: {}: a calculation without its comment",
+                meaning.name
+            );
+            let given =
+                |call: &String| ["{a}", "{b}", "{c}", "{d}", "...]"].map(|one| call.contains(one));
+            let first = given(meaning.calls.first().expect("a call"));
+            let found = all.iter().position(|(one, _)| *one == meaning.name);
             let at = found.unwrap_or_else(|| {
-                all.push((meaning, Default::default()));
+                all.push((meaning.name.clone(), Default::default()));
+                arguments.push(first);
                 all.len() - 1
             });
-            all[at].1[place] = calls;
+            assert!(
+                meaning
+                    .calls
+                    .iter()
+                    .all(|call| given(call) == arguments[at]),
+                "{path}: {}: not the same arguments in every call",
+                meaning.name
+            );
+            all[at].1[place] = calls.into_iter().map(|one| one.code).collect();
         }
     }
     let mut code = "pub(super) static MEANINGS: &[Meaning] = &[\n".to_string();
     for (meaning, engines) in &all {
         let count = engines.iter().filter(|calls| !calls.is_empty()).count();
         assert!(count > 1, "{meaning}: one engine alone has this meaning");
-        let arguments = engines.iter().flatten().next().expect("a call").arguments;
-        let same = engines
-            .iter()
-            .flatten()
-            .all(|one| one.arguments == arguments);
-        assert!(same, "{meaning}: not the same arguments in every call");
-        let names = engines.each_ref().map(|calls| {
-            let names: Vec<&str> = calls.iter().map(|one| one.name.as_str()).collect();
-            format!("&{names:?}")
-        });
+        let engines = engines
+            .each_ref()
+            .map(|calls| format!("&[{}]", calls.join(", ")));
         writeln!(
             code,
-            "    Meaning {{ meaning: {meaning:?}, arguments: {arguments}, names: [{}] }},",
-            names.join(", "),
+            "    Meaning {{ meaning: {meaning:?}, spellings: [{}] }},",
+            engines.join(", "),
         )
         .unwrap();
     }
     code + "];\n"
 }
 
-/// The `meanings` of a file, with their calls.
-fn calls(text: &str, path: &str) -> Vec<(String, Vec<Call>)> {
+/// The `meanings` of a file, each one with its calls.
+fn meanings_of(text: &str, path: &str) -> Vec<Meaning> {
     let (_, text) = text.split_once("\nmeanings:\n").expect("meanings");
-    let (text, _) = text.split_once("\nfunctions:\n").expect("functions");
-    let mut meanings: Vec<(String, Vec<Call>)> = Vec::new();
+    let mut meanings: Vec<Meaning> = Vec::new();
     for line in text.lines().filter(|line| !line.is_empty()) {
         let content = line.trim_start();
         match (line.len() - content.len(), content) {
             (2, name) => {
                 let name = name.strip_suffix(':').expect("a meaning");
-                let new = meanings.iter().all(|(one, _)| one != name);
+                let new = meanings.iter().all(|one| one.name != name);
                 assert!(new, "{path}: {name} is there twice");
-                meanings.push((name.to_string(), Vec::new()));
+                meanings.push(Meaning {
+                    name: name.to_string(),
+                    comment: false,
+                    calls: Vec::new(),
+                });
             }
             (4, "calls:") => {}
-            (4, comment) if comment.starts_with("comment: ") => {}
+            (4, comment) if comment.starts_with("comment: ") => {
+                meanings.last_mut().expect("a meaning").comment = true;
+            }
             (6, call) => {
                 let call = call.strip_prefix("- ").expect("a call");
-                let (name, arguments) = call
-                    .strip_suffix(')')
-                    .and_then(|call| call.split_once('('))
-                    .expect("a name and its arguments");
-                let arguments: Vec<&str> = arguments.split(", ").collect();
-                assert!(
-                    ["{a}", "{b}"].starts_with(&arguments),
-                    "{path}: {call}: arguments out of their order"
-                );
-                let (_, calls) = meanings.last_mut().expect("a meaning before its calls");
-                calls.push(Call {
-                    name: name.to_string(),
-                    arguments: arguments.len(),
-                });
+                let meaning = meanings.last_mut().expect("a meaning before its calls");
+                meaning.calls.push(call.to_string());
             }
             _ => panic!("{path}: unknown line in meanings: {line}"),
         }
     }
     meanings
+}
+
+/// A call as code: what it writes, and what it reads when it is a plain one.
+struct Spelling {
+    code: String,
+    pattern: Option<String>,
+}
+
+/// Parts of a call, as code.
+#[derive(Default)]
+struct Parts {
+    codes: Vec<String>,
+    /// The last one, when it is a text: its case counts, or not.
+    text: Option<(bool, String)>,
+}
+
+impl Parts {
+    fn add(&mut self, exact: bool, text: &str) {
+        if self.text.as_ref().is_some_and(|(last, _)| *last != exact) {
+            self.close();
+        }
+        let (_, all) = self.text.get_or_insert((exact, String::new()));
+        all.push_str(text);
+    }
+
+    fn close(&mut self) {
+        if let Some((exact, text)) = self.text.take() {
+            let kind = if exact { "Exact" } else { "Text" };
+            self.codes.push(format!("Part::{kind}({text:?})"));
+        }
+    }
+
+    fn code(mut self) -> String {
+        self.close();
+        self.codes.join(", ")
+    }
+}
+
+/// Reads `CAST(DATE_FORMAT({a}, '%Y-%m-01') AS DATE)`.
+fn spelling(call: &str, known: &[Word], case_counts: bool, path: &str) -> Spelling {
+    let mut functions: Vec<&str> = Vec::new();
+    let mut parts = Parts::default();
+    // What is before `[`.
+    let mut before: Option<Parts> = None;
+    let mut rest = call;
+    while let Some(first) = rest.chars().next() {
+        let length = if let Some(separator) = separator(rest) {
+            let inside = std::mem::take(&mut parts).code();
+            parts = before.take().expect("the start of what comes again");
+            parts.close();
+            parts.codes.push(format!(
+                "Part::Each {{ parts: &[{inside}], separator: {separator:?} }}"
+            ));
+            separator.len() + "...]".len()
+        } else if first == '[' {
+            before = Some(std::mem::take(&mut parts));
+            1
+        } else if first == '{' {
+            parts.close();
+            let place = argument(&rest[..3]);
+            parts.codes.push(format!("Part::Argument({place})"));
+            3
+        } else if first == '\'' {
+            let length = rest[1..].find('\'').expect("the end of a string") + 2;
+            parts.add(true, &rest[..length]);
+            length
+        } else if first.is_ascii_alphabetic() {
+            let end = |c: char| !c.is_ascii_alphanumeric() && c != '_';
+            let (word, after) = rest.split_at(rest.find(end).unwrap_or(rest.len()));
+            // `toString` keeps its letters, whatever those of the call.
+            let has = |test: fn(&char) -> bool| word.chars().any(|c| test(&c));
+            let mut exact = has(char::is_ascii_uppercase) && has(char::is_ascii_lowercase);
+            if after.starts_with('(') && word != CAST {
+                let found = find(word, known, case_counts);
+                let found = found.unwrap_or_else(|| panic!("{path}: {call}: no function {word}"));
+                exact |= case_counts && !found.any_case;
+                functions.push(word);
+            }
+            parts.add(exact, word);
+            word.len()
+        } else {
+            parts.add(false, &rest[..first.len_utf8()]);
+            first.len_utf8()
+        };
+        rest = &rest[length..];
+    }
+    let pattern = pattern(call, known, case_counts);
+    let read = match &pattern {
+        Some(pattern) => format!("Some({pattern})"),
+        None => "None".to_string(),
+    };
+    Spelling {
+        code: format!(
+            "Spelling {{ parts: &[{}], functions: &{functions:?}, pattern: {read} }}",
+            parts.code(),
+        ),
+        pattern,
+    }
+}
+
+/// A function of the file by its name, as the engine reads it.
+fn find<'a>(name: &str, known: &'a [Word], case_counts: bool) -> Option<&'a Word> {
+    known.iter().find(|one| {
+        one.name == name || (one.any_case || !case_counts) && one.name.eq_ignore_ascii_case(name)
+    })
+}
+
+/// Place of `{a}`.
+fn argument(text: &str) -> usize {
+    let places = ["{a}", "{b}", "{c}", "{d}"];
+    let place = places.iter().position(|one| *one == text);
+    place.unwrap_or_else(|| panic!("{text}: unknown argument"))
+}
+
+/// `, ` at the start of `, ...]`.
+fn separator(text: &str) -> Option<&str> {
+    let (separator, _) = text.split_once("...]")?;
+    let blank = |c: char| c == ' ' || c == ',' || c == '|';
+    (!separator.is_empty() && separator.chars().all(blank)).then_some(separator)
+}
+
+/// What a plain call reads: its name, and for each argument the words before
+/// it, then its place or its value. `None` for a calculation.
+fn pattern(call: &str, known: &[Word], case_counts: bool) -> Option<String> {
+    let (name, inside) = call.strip_suffix(')')?.split_once('(')?;
+    // A word before it, or a calculation.
+    let any_case = find(name, known, case_counts)?.any_case || !case_counts;
+    let mut items = Vec::new();
+    if inside == "[{a}, ...]" {
+        items.push("(\"\", Item::Each)".to_string());
+    } else {
+        for piece in inside.split(", ") {
+            let (words, value) = piece.rsplit_once(' ').unwrap_or(("", piece));
+            let item = if value.starts_with('{') && value.len() == 3 {
+                format!("Item::Argument({})", argument(value))
+            } else if value.parse::<u64>().is_ok() {
+                format!("Item::Number({value})")
+            } else {
+                return None;
+            };
+            let plain = |c: char| c.is_ascii_uppercase() || c == ' ';
+            if !words.chars().all(plain) {
+                return None;
+            }
+            items.push(format!("({words:?}, {item})"));
+        }
+    }
+    Some(format!(
+        "Pattern {{ name: {name:?}, any_case: {any_case}, arguments: &[{}] }}",
+        items.join(", ")
+    ))
 }
 
 /// Code of the table of the calls whose values differ.

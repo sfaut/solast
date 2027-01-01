@@ -1,12 +1,11 @@
 //! Functions that the engines name or spell otherwise: each one has a
 //! canonical form, which carries the meaning, and `write` spells it for an
-//! engine. Adding a function is a variant of `Call`, its spellings in
-//! `read`, those of the engines in `write`, and in `differences` what the
-//! servers do not compute alike.
+//! engine.
 //!
-//! What a name alone tells is in the files of `functions/`: for each engine,
-//! the functions it knows and the names it gives to a meaning
-//! (`<engine>.yaml`), and the calls whose values differ (`differences.yaml`).
+//! The files of `functions/` hold the rules: for each engine, the functions it
+//! knows and its calls for each meaning (`<engine>.yaml`), and the calls whose
+//! values differ (`differences.yaml`). Here are what applies them, and the
+//! functions that are not there yet, each one with its variant of `Call`.
 //!
 //! The values were compared on 2026-12-31 on MySQL 8.0.11 and 26.10.0,
 //! MariaDB 10.6.3 and 13.0.2, PostgreSQL 12.0 and 19.0, SQLite 3.50.4,
@@ -48,17 +47,10 @@ pub(crate) enum Call<'a> {
         searched: &'a Expr,
         value: &'a Expr,
     },
-    /// `toStartOfMonth(value)` of ClickHouse: a date.
-    StartOfMonth { value: &'a Expr },
-    /// Number of the day in the week.
-    DayOfWeek { days: Days, value: &'a Expr },
-    /// Digest of a text, in hexadecimal small letters.
-    Digest { digest: Digest, value: &'a Expr },
-    /// `CONCAT(a, b)`.
-    Concat {
-        /// Is it NULL when one of its arguments is? The others skip it.
-        null: bool,
-        values: &'a [Argument],
+    /// What the files of `functions/` tell how to read and write.
+    Meaning {
+        meaning: &'static Meaning,
+        values: Values<'a>,
     },
     /// Limits of `unit` between two moments: `DATEDIFF(to, from)` of MySQL,
     /// `date_diff('day', from, to)` of DuckDB and ClickHouse.
@@ -84,8 +76,6 @@ pub(crate) enum Call<'a> {
     },
     /// `BIT_COUNT(value)`.
     BitCount { value: &'a Expr },
-    /// `MEDIAN(value)`, an aggregate.
-    Median { value: &'a Expr },
     /// `mode(value)` of DuckDB, an aggregate.
     Mode { value: &'a Expr },
     /// `JSON_SET(json, path, value, path, value...)`.
@@ -97,8 +87,6 @@ pub(crate) enum Call<'a> {
         booleans: bool,
         arguments: &'a [Argument],
     },
-    /// `ST_GeomFromText(text)`.
-    Geometry { text: &'a Expr },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,20 +107,13 @@ pub(crate) enum JsonChange {
     Replace,
 }
 
-/// First day of the week, and its number.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Days {
-    Sunday0,
-    Sunday1,
-    Monday0,
-    Monday1,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Digest {
-    Md5,
-    Sha1,
-    Sha256,
+/// The arguments of a meaning.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Values<'a> {
+    /// `{a}`, `{b}`...
+    Places([Option<&'a Expr>; 4]),
+    /// As many as there are: `[{a}, ...]`.
+    Each(&'a [Argument]),
 }
 
 /// Side that `TRIM` cuts.
@@ -310,10 +291,6 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 value: values[0],
             })
         }
-        // Its name counts with its case there.
-        "TOSTARTOFMONTH" if engine == ClickHouse && words == [""] && exact == "toStartOfMonth" => {
-            Some(Call::StartOfMonth { value: values[0] })
-        }
         "SUBSTRINGUTF8" if exact == "substringUTF8" && matches!(values.len(), 2 | 3) => {
             Some(Call::Substring {
                 bytes: false,
@@ -327,51 +304,6 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
             searched: values[1],
             value: values[0],
         }),
-        "DAYOFWEEK" | "WEEKDAY" | "ISODOW" | "TODAYOFWEEK" => {
-            let days = match (name.as_str(), engine, &values[1..]) {
-                ("DAYOFWEEK", MySql | MariaDb, []) => Days::Sunday1,
-                ("WEEKDAY", MySql | MariaDb, []) => Days::Monday0,
-                ("DAYOFWEEK" | "WEEKDAY", DuckDb, []) => Days::Sunday0,
-                ("ISODOW", DuckDb, []) => Days::Monday1,
-                ("DAYOFWEEK", ClickHouse, []) => Days::Monday1,
-                ("TODAYOFWEEK", ClickHouse, mode) if exact == "toDayOfWeek" => match mode {
-                    [] => Days::Monday1,
-                    [mode] => match number(mode)? {
-                        0 => Days::Monday1,
-                        1 => Days::Monday0,
-                        2 => Days::Sunday0,
-                        3 => Days::Sunday1,
-                        _ => return None,
-                    },
-                    _ => return None,
-                },
-                _ => return None,
-            };
-            Some(Call::DayOfWeek {
-                days,
-                value: values[0],
-            })
-        }
-        "CONCAT" if words.iter().all(|word| word.is_empty()) => Some(Call::Concat {
-            null: mysql || engine == ClickHouse,
-            values: &arguments.list,
-        }),
-        "MD5" | "SHA" | "SHA1" | "SHA2" | "SHA256" => {
-            let digest = match (name.as_str(), &values[1..]) {
-                // The bytes, and not their digits, in ClickHouse; so are
-                // those of `sha256` in PostgreSQL.
-                ("MD5", []) if engine != ClickHouse && engine != Sqlite => Digest::Md5,
-                ("SHA", []) if mysql => Digest::Sha1,
-                ("SHA1", []) if mysql || engine == DuckDb => Digest::Sha1,
-                ("SHA2", [size]) if mysql && number(size) == Some(256) => Digest::Sha256,
-                ("SHA256", []) if engine == DuckDb => Digest::Sha256,
-                _ => return None,
-            };
-            Some(Call::Digest {
-                digest,
-                value: values[0],
-            })
-        }
         "DATEDIFF" if mysql && words == ["", ""] => {
             // `20240229` is a date there, and a count of days elsewhere.
             let dates = values.iter().all(|value| number(value).is_none());
@@ -430,9 +362,6 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
         "BIT_COUNT" if (mysql || engine == DuckDb) && words == [""] => {
             Some(Call::BitCount { value: values[0] })
         }
-        "MEDIAN" if matches!(engine, Sqlite | DuckDb | ClickHouse) && words == [""] => {
-            Some(Call::Median { value: values[0] })
-        }
         "MODE" if engine == DuckDb && words == [""] => Some(Call::Mode { value: values[0] }),
         "JSON_SET" | "JSON_INSERT" | "JSON_REPLACE"
             if (mysql || matches!(engine, Sqlite | DuckDb))
@@ -450,18 +379,25 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
                 arguments: &arguments.list,
             })
         }
-        "ST_GEOMFROMTEXT" | "ST_GEOMETRYFROMTEXT" if mysql && words == [""] => {
-            Some(Call::Geometry { text: values[0] })
-        }
-        _ => None,
+        _ => by_meaning(function, engine),
     }
 }
 
-/// Is the call to write for `target`? The others keep their own name, and
-/// what the files of `functions/` tell of it.
-pub(crate) fn is_to_write(call: &Call<'_>, source: Engine, target: Dialect) -> bool {
+/// Is the call to write for `target`? The others keep their own name, or take
+/// another one, with what the files of `functions/` tell of it.
+pub(crate) fn is_to_write(
+    call: &Call<'_>,
+    function: &Function,
+    source: Engine,
+    target: Dialect,
+) -> bool {
     let engine = target.engine();
     match *call {
+        Call::Meaning { meaning: one, .. } => one.spelling(target).is_some_and(|spelling| {
+            // Its name alone changes.
+            !(spelling.pattern.is_some_and(|one| one.is_name())
+                && meaning(function, source).is_some())
+        }),
         Call::DateDiff { unit, .. } => {
             // Year and month of a date are two calls there: the argument
             // would be computed twice.
@@ -470,13 +406,12 @@ pub(crate) fn is_to_write(call: &Call<'_>, source: Engine, target: Dialect) -> b
             !same && !twice && (unit != Unit::Monday || engine == DuckDb)
         }
         Call::Moment { .. } => matches!(engine, PostgreSql | DuckDb),
-        Call::BitCount { .. } | Call::Median { .. } | Call::Mode { .. } => engine == PostgreSql,
+        Call::BitCount { .. } | Call::Mode { .. } => engine == PostgreSql,
         Call::JsonChange { .. } => match engine {
             DuckDb => is_known("json_set", target),
             MySql | MariaDb | Sqlite => true,
             PostgreSql | ClickHouse => false,
         },
-        Call::Geometry { .. } => engine == DuckDb && is_known("st_astext", target),
         _ => true,
     }
 }
@@ -638,67 +573,11 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             }
             pieces
         }
-        Call::StartOfMonth { value } => {
-            let (before, after) = match engine {
-                ClickHouse => ("toStartOfMonth(", ")"),
-                // `DATE_FORMAT` gives a string.
-                MySql | MariaDb => ("CAST(DATE_FORMAT(", ", '%Y-%m-01') AS DATE)"),
-                PostgreSql | DuckDb => ("CAST(date_trunc('month', ", ") AS DATE)"),
-                Sqlite => ("date(", ", 'start of month')"),
-            };
-            vec![Text(before), Argument(value), Text(after)]
-        }
-        Call::DayOfWeek { days, value } => {
-            use Days::{Monday0, Monday1, Sunday0, Sunday1};
-            let (before, after) = match (engine, days) {
-                (MySql | MariaDb, Sunday0) => ("(DAYOFWEEK(", ") - 1)"),
-                (MySql | MariaDb, Sunday1) => ("DAYOFWEEK(", ")"),
-                (MySql | MariaDb, Monday0) => ("WEEKDAY(", ")"),
-                (MySql | MariaDb, Monday1) => ("(WEEKDAY(", ") + 1)"),
-                (PostgreSql, Sunday0) => ("CAST(EXTRACT(DOW FROM ", ") AS INTEGER)"),
-                (PostgreSql, Sunday1) => ("(CAST(EXTRACT(DOW FROM ", ") AS INTEGER) + 1)"),
-                (PostgreSql, Monday0) => ("(CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER) - 1)"),
-                (PostgreSql, Monday1) => ("CAST(EXTRACT(ISODOW FROM ", ") AS INTEGER)"),
-                (Sqlite, Sunday0) => ("CAST(strftime('%w', ", ") AS INTEGER)"),
-                (Sqlite, Sunday1) => ("(CAST(strftime('%w', ", ") AS INTEGER) + 1)"),
-                (Sqlite, Monday0) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7)"),
-                (Sqlite, Monday1) => ("((CAST(strftime('%w', ", ") AS INTEGER) + 6) % 7 + 1)"),
-                (DuckDb, Sunday0) => ("dayofweek(", ")"),
-                (DuckDb, Sunday1) => ("(dayofweek(", ") + 1)"),
-                (DuckDb, Monday0) => ("(isodow(", ") - 1)"),
-                (DuckDb, Monday1) => ("isodow(", ")"),
-                (ClickHouse, Sunday0) => ("toDayOfWeek(", ", 2)"),
-                (ClickHouse, Sunday1) => ("toDayOfWeek(", ", 3)"),
-                (ClickHouse, Monday0) => ("toDayOfWeek(", ", 1)"),
-                (ClickHouse, Monday1) => ("toDayOfWeek(", ")"),
-            };
-            vec![exact(before), Argument(value), exact(after)]
-        }
-        Call::Concat { null, values } => {
-            let literal = |one: &crate::tree::Argument| string(&one.value).is_some();
-            let target_null = engine.is_mysql_family() || engine == ClickHouse;
-            // The start, what goes around a value, what is between two, the end.
-            let (before, open, between, close, after) = match engine {
-                _ if null == target_null || values.iter().all(literal) => {
-                    ("CONCAT(", "", ", ", "", ")")
-                }
-                MySql | MariaDb => ("CONCAT_WS('', ", "", ", ", "", ")"),
-                ClickHouse => ("CONCAT(", "ifNull(toString(", ", ", "), '')", ")"),
-                PostgreSql | Sqlite | DuckDb => ("(", "CAST(", " || ", " AS TEXT)", ")"),
-            };
-            let mut pieces = vec![Text(before)];
-            for (place, one) in values.iter().enumerate() {
-                if place > 0 {
-                    pieces.push(Text(between));
-                }
-                // A string is a text already, and is not NULL.
-                if open.is_empty() || literal(one) {
-                    pieces.push(Argument(&one.value));
-                } else {
-                    pieces.extend([exact(open), Argument(&one.value), Text(close)]);
-                }
+        Call::Meaning { meaning, values } => {
+            let mut pieces = Vec::new();
+            for part in meaning.spelling(target)?.parts {
+                part.write(values, &mut pieces);
             }
-            pieces.push(Text(after));
             pieces
         }
         Call::DateDiff {
@@ -839,11 +718,6 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
             };
             vec![Text(before), Argument(value), Text(after)]
         }
-        Call::Median { value } => vec![
-            Text("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY "),
-            Argument(value),
-            Text(")"),
-        ],
         Call::Mode { value } => vec![
             Text("MODE() WITHIN GROUP (ORDER BY "),
             Argument(value),
@@ -904,24 +778,6 @@ pub(crate) fn write<'a>(call: &Call<'a>, target: Dialect, verbose: bool) -> Opti
                 pieces.push(Text(")"));
             }
             pieces
-        }
-        Call::Geometry { text } => vec![Text("CAST("), Argument(text), Text(" AS GEOMETRY)")],
-        Call::Digest { digest, value } => {
-            let (before, after) = match (engine, digest) {
-                (ClickHouse, Digest::Md5) => ("lower(hex(MD5(", ")))"),
-                (ClickHouse, Digest::Sha1) => ("lower(hex(SHA1(", ")))"),
-                (ClickHouse, Digest::Sha256) => ("lower(hex(SHA256(", ")))"),
-                (_, Digest::Md5) => ("MD5(", ")"),
-                (_, Digest::Sha1) => ("SHA1(", ")"),
-                (MySql | MariaDb, Digest::Sha256) => ("SHA2(", ", 256)"),
-                (PostgreSql, Digest::Sha256) => ("ENCODE(SHA256(CONVERT_TO(", ", 'UTF8')), 'hex')"),
-                (_, Digest::Sha256) => ("SHA256(", ")"),
-            };
-            if engine == ClickHouse {
-                vec![exact(before), Argument(value), exact(after)]
-            } else {
-                vec![Text(before), Argument(value), Text(after)]
-            }
         }
     })
 }
@@ -1080,12 +936,57 @@ struct Known {
     bounds: Bounds,
 }
 
-/// Names that the engines give to one function.
+/// What several engines compute, each one with its calls.
+#[derive(Debug, PartialEq)]
 pub(crate) struct Meaning {
     meaning: &'static str,
-    arguments: usize,
-    /// By engine, in the order of `Engine::ALL`: the first one is written.
-    names: [&'static [&'static str]; 6],
+    /// By engine, in the order of `Engine::ALL`: the first one that the version
+    /// has is written.
+    spellings: [&'static [Spelling]; 6],
+}
+
+/// A call of an engine, in `functions/<engine>.yaml`.
+#[derive(Debug, PartialEq)]
+struct Spelling {
+    /// What it writes.
+    parts: &'static [Part],
+    /// The functions that it calls.
+    functions: &'static [&'static str],
+    /// What it reads; `None` for a calculation, which is written only.
+    pattern: Option<Pattern>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Part {
+    /// In small letters when the call is.
+    Text(&'static str),
+    /// A string, or a name that counts with its case.
+    Exact(&'static str),
+    /// Place of the argument.
+    Argument(usize),
+    /// What comes again for each argument.
+    Each {
+        parts: &'static [Part],
+        separator: &'static str,
+    },
+}
+
+/// A call to read.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Pattern {
+    name: &'static str,
+    any_case: bool,
+    /// Each one after its words: `LEADING`, `FROM`.
+    arguments: &'static [(&'static str, Item)],
+}
+
+#[derive(Debug, PartialEq)]
+enum Item {
+    /// Place of the argument.
+    Argument(usize),
+    /// Every argument.
+    Each,
+    Number(u64),
 }
 
 /// A call that gives several values, measured on the servers.
@@ -1107,7 +1008,7 @@ struct Difference {
 
 /// Tables written by `build.rs`.
 mod tables {
-    use super::{Difference, Known, Meaning};
+    use super::{Difference, Item, Known, Meaning, Part, Pattern, Spelling};
     use crate::version::{Bounds, Version};
 
     include!(concat!(env!("OUT_DIR"), "/functions.rs"));
@@ -1131,7 +1032,8 @@ pub(crate) fn is_known(name: &str, dialect: Dialect) -> bool {
         .any(|one| (one.any_case || one.name == name) && dialect.has(one.bounds))
 }
 
-/// The meaning of a call that a name alone tells.
+/// The meaning of a call that a name alone tells, whatever goes with it: a
+/// window, `DISTINCT`.
 pub(crate) fn meaning(function: &Function, engine: Engine) -> Option<&'static Meaning> {
     let arguments = function.arguments.as_ref()?;
     let [name] = &function.name.parts[..] else {
@@ -1142,17 +1044,121 @@ pub(crate) fn meaning(function: &Function, engine: Engine) -> Option<&'static Me
     if name.quoted || first.value.span.start < name.span.start {
         return None;
     }
+    let count = arguments.list.len();
     tables::MEANINGS
         .iter()
-        .find(|one| one.arguments == arguments.list.len() && one.has(&name.value, engine))
+        .find(|one| one.has(&name.value, Some(count), engine))
+}
+
+/// A call as the files of `functions/` read it.
+fn by_meaning(function: &Function, engine: Engine) -> Option<Call<'_>> {
+    tables::MEANINGS.iter().find_map(|meaning| {
+        let mut patterns = meaning.spellings[engine as usize]
+            .iter()
+            .filter_map(|one| one.pattern);
+        let values = patterns.find_map(|one| one.read(function))?;
+        Some(Call::Meaning { meaning, values })
+    })
+}
+
+impl Pattern {
+    fn is_named(&self, name: &str) -> bool {
+        self.name == name || self.any_case && self.name.eq_ignore_ascii_case(name)
+    }
+
+    /// Does the name alone carry the meaning? The arguments are then in their
+    /// order, without a word.
+    fn is_name(&self) -> bool {
+        let mut arguments = self.arguments.iter().enumerate();
+        arguments.all(|(place, (word, item))| {
+            word.is_empty() && matches!(item, Item::Argument(at) if *at == place)
+                || *item == Item::Each
+        })
+    }
+
+    /// The arguments of a call, when it is this one.
+    fn read<'a>(&self, function: &'a Function) -> Option<Values<'a>> {
+        let list = &function.arguments.as_ref()?.list;
+        if !self.is_named(&function.name.last().value) {
+            return None;
+        }
+        if let [(_, Item::Each)] = self.arguments {
+            let plain = list.iter().all(|one| one.word.is_empty());
+            return plain.then_some(Values::Each(list));
+        }
+        if list.len() != self.arguments.len() {
+            return None;
+        }
+        let mut places = [None; 4];
+        for (argument, (word, item)) in list.iter().zip(self.arguments) {
+            let value = &argument.value;
+            let same = match item {
+                Item::Argument(place) => {
+                    places[*place] = Some(value);
+                    true
+                }
+                Item::Number(wanted) => number(value) == Some(*wanted),
+                Item::Each => false,
+            };
+            if !same || argument.word != *word {
+                return None;
+            }
+        }
+        Some(Values::Places(places))
+    }
+}
+
+impl Part {
+    fn write<'a>(&self, values: Values<'a>, pieces: &mut Vec<Piece<'a>>) {
+        match (self, values) {
+            (Self::Text(text), _) => pieces.push(Piece::Text(text)),
+            (Self::Exact(text), _) => pieces.push(Piece::Exact(text.to_string())),
+            (Self::Argument(place), Values::Places(places)) => {
+                pieces.extend(places[*place].map(Piece::Argument));
+            }
+            (Self::Each { parts, separator }, Values::Each(all)) => {
+                for (index, one) in all.iter().enumerate() {
+                    if index > 0 {
+                        pieces.push(Piece::Text(separator));
+                    }
+                    // A string is a text already, and is not NULL.
+                    if string(&one.value).is_some() {
+                        pieces.push(Piece::Argument(&one.value));
+                        continue;
+                    }
+                    for part in *parts {
+                        part.write(Values::Places([Some(&one.value), None, None, None]), pieces);
+                    }
+                }
+            }
+            (Self::Argument(_), Values::Each(_)) | (Self::Each { .. }, Values::Places(_)) => {
+                unreachable!("the calls of a meaning have the same arguments")
+            }
+        }
+    }
 }
 
 impl Meaning {
-    fn has(&self, name: &str, engine: Engine) -> bool {
-        self.names[engine as usize].iter().any(|one| {
-            // `lengthUTF8` counts with its case.
-            let exact = one.contains(|c: char| c.is_ascii_lowercase());
-            *one == name || !exact && one.eq_ignore_ascii_case(name)
+    /// The call that `target` writes: the first one that its version has.
+    fn spelling(&self, target: Dialect) -> Option<&'static Spelling> {
+        let mut spellings = self.spellings[target.engine() as usize].iter();
+        spellings.find(|one| one.functions.iter().all(|name| is_known(name, target)))
+    }
+
+    /// The names that carry this meaning alone.
+    fn names(&self, engine: Engine) -> impl Iterator<Item = Pattern> {
+        let patterns = self.spellings[engine as usize].iter();
+        patterns
+            .filter_map(|one| one.pattern)
+            .filter(Pattern::is_name)
+    }
+
+    /// With this count of arguments, or any one.
+    fn has(&self, name: &str, count: Option<usize>, engine: Engine) -> bool {
+        self.names(engine).any(|one| {
+            let counted = matches!(one.arguments, [(_, Item::Each)])
+                || count.is_none_or(|count| one.arguments.len() == count);
+            counted && one.is_named(name)
         })
     }
 
@@ -1164,16 +1170,15 @@ impl Meaning {
         canonical: bool,
     ) -> Option<&'static str> {
         let engine = target.engine();
-        let known = self.names[engine as usize]
-            .iter()
-            .find(|name| is_known(name, target))?;
-        (canonical || !self.has(name, engine)).then_some(known)
+        let mut names = self.names(engine).map(|one| one.name);
+        let known = names.find(|name| is_known(name, target))?;
+        (canonical || !self.has(name, None, engine)).then_some(known)
     }
 
-    /// Does an engine have a function of this meaning?
+    /// Does a name of an engine carry this meaning?
     pub(crate) fn is_in(&self, target: Dialect) -> bool {
-        let names = self.names[target.engine() as usize];
-        names.iter().any(|name| is_known(name, target))
+        let mut names = self.names(target.engine());
+        names.any(|one| is_known(one.name, target))
     }
 
     pub(crate) fn label(&self) -> &'static str {
