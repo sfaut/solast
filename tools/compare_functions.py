@@ -1,5 +1,6 @@
 """Compares on servers the functions that several engines have under one name,
-and the names of functions/meanings.yaml; writes functions/differences.yaml.
+and the calls of one meaning in functions/<engine>.yaml; writes
+functions/differences.yaml.
 
     python tools/compare_functions.py mysql="docker exec -i my mysql -uroot" ...
 
@@ -40,7 +41,7 @@ BEFORE = {
 }
 
 # Left out: what acts, waits, reads files, depends on the server or the
-# moment; the words of the grammar; what src/functions.rs writes by itself.
+# moment; the words of the grammar; what `meanings` writes, or `TOLD`.
 LEFT_OUT = re.compile(
     r"""^(pg_.*|lo_.*|sleep|benchmark|.*_lock|.*_locks|load_file|read_.*|file.*|url|s3.*|remote.*|kill.*|set_.*|setval
     |setseed|nextval|currval|lastval|txid.*|.*_pos_wait|rand.*|.*uuid|uuid(_short|v\d)?|now|cur.*|local.*|sysdate|utc_.*
@@ -53,14 +54,17 @@ LEFT_OUT = re.compile(
     re.VERBOSE,
 )
 
-# Written by src/functions.rs for these engines alone: no pair to compare.
+# Written by `meanings` for these engines alone: no pair to compare.
 WRITTEN = {
     "time": {"postgresql", "duckdb"},
     "timestamp": {"postgresql", "duckdb"},
     "bit_count": {"postgresql"},
-    "median": {"postgresql"},
     "mode": {"postgresql"},
 }
+
+# Meanings whose differences depend on the value of an argument: `told`, in
+# src/functions.rs, knows when.
+TOLD = re.compile("characters (from|cut|of these)|bytes (from|cut)|place of a text|JSON ")
 
 DAY, MOMENT = "DATE '2024-02-29'", "TIMESTAMP '2026-12-31 23:59:58'"
 JSON, OTHER_JSON = """'{"a": 1, "b": [1, 2]}'""", """'{"a": 2, "c": "x"}'"""
@@ -112,19 +116,43 @@ def read_functions(engine):
 
 
 def read_meanings():
-    """Meaning, count of arguments, and names of each engine."""
-    meanings = []
-    for line in (FOLDER / "meanings.yaml").read_text("utf-8").splitlines():
-        found = re.match(r"  (?:- |  )(\w+): (.+)", line)
-        if not found:
-            continue
-        if found[1] == "meaning":
-            meanings.append({"meaning": found[2]})
-        elif found[1] == "arguments":
-            meanings[-1]["arguments"] = int(found[2])
-        else:
-            meanings[-1][found[1]] = found[2].split(", ")
-    return meanings
+    """Meaning, count of arguments (None for any one), and calls of each engine."""
+    meanings = {}
+    for engine in ENGINES:
+        text = (FOLDER / f"{engine}.yaml").read_text("utf-8")
+        for line in text.split("\nmeanings:\n")[1].split("\nfunctions:\n")[0].splitlines():
+            if found := re.fullmatch(r"  (\S.*):", line):
+                one = meanings.setdefault(found[1], {"meaning": found[1]})
+            elif found := re.fullmatch(r"      - (?:\{ call: \")?(.+?)(?:\", since: .*)?", line):
+                one["arguments"] = None if "...]" in found[1] else len(set(re.findall(r"\{(\w)", found[1])))
+                one.setdefault(engine, []).append(found[1])
+    return list(meanings.values())
+
+
+# The kinds of `{a:string}`, as src/functions.rs knows them.
+KINDS = {"string": "'.*'", "ascii": "'[\\x00-\\x7f]*'", "number": r"\d+", "boolean": ".* = .*|TRUE|FALSE", "compact": r"\d+|'[^:]*'"}
+
+
+def filled(call, arguments):
+    """A name or a call of `meanings`, with its arguments; None when it does not take them."""
+    if "{" not in call:
+        return f"{call}({arguments})"
+    values = re.findall(r"(?:'[^']*'|\([^()]*\)|\[(?:[^\[\]]|\[[^\]]*\])*\]|[^,'(\[])+", arguments)
+    values = [value.strip() for value in values]
+    for place, no, kind in re.findall(r"\{(\w):(!?)(\w+)\}", call):
+        some = values if "...]" in call else values["abcd".index(place):][:1]
+        if any(bool(re.fullmatch(KINDS[kind], value)) == bool(no) for value in some):
+            return None
+    call = re.sub(r"\{(\w):!?\w+\}", r"{\1}", call).replace(", ...)", ")")
+    if each := re.search(r"\[(.*?)([ ,|]+)\.\.\.\]", call):
+        written = each[2].join(each[1].replace("{a}", value) for value in values)
+        return call.replace(each[0], written) if values else None
+    places = sorted(set(re.findall(r"\{\w\}", call)))
+    if len(places) != len(values) or values and values[0].startswith("DISTINCT") and not call.endswith("({a})"):
+        return None
+    for place, value in zip(places, values):
+        call = call.replace(place, value)
+    return call
 
 
 def calls_of(name):
@@ -133,6 +161,9 @@ def calls_of(name):
         # What has a sense for some functions alone.
         first = "".join(arguments[:1])
         if any(first in some and not re.search(names, name.lower()) for some, names in ONLY.items()):
+            continue
+        # Of lists, CONCAT joins the items: another function.
+        if name.startswith("concatenation") and arguments[:1] == (LIST,):
             continue
         yield len(arguments), ", ".join(arguments), ""
     for arguments in ON_ROWS:
@@ -267,7 +298,7 @@ def differences(label, names, values, pairs):
 
 def own(name):
     """Engines for which Solast does not keep the name."""
-    if name == "octet_length":  # Of bytes alone in DuckDB: meanings.yaml.
+    if name == "octet_length":  # Of bytes alone in DuckDB: see its meanings.
         return {"duckdb"}
     return WRITTEN.get(name, set())
 
@@ -309,13 +340,14 @@ def main():
     )
     meanings = read_meanings()
     entries = [("name", name, None, {e: known[e][name] for e in ENGINES if name in known[e]}) for name in shared]
-    entries += [("meaning", one["meaning"], one["arguments"], {e: one[e][0] for e in ENGINES if e in one}) for one in meanings]
+    entries += [("meaning", one["meaning"], one["arguments"], {e: one[e][0] for e in ENGINES if e in one}) for one in meanings if not TOLD.match(one["meaning"])]
 
     def values_of(engine):
         wanted = {names[engine] for _, _, _, names in entries if engine in names}
         wanted |= {name for one in meanings for name in one.get(engine, [])}
         keys = [(name, arguments, after) for name in sorted(wanted) for _, arguments, after in calls_of(name)]
-        queries = [spelled(engine, f"SELECT '=', {name}({arguments}){after}") for name, arguments, after in keys]
+        keys = [key for key in keys if filled(*key[:2])]
+        queries = [spelled(engine, f"SELECT '=', {filled(name, arguments)}{after}") for name, arguments, after in keys]
         answers = dict(zip(keys, ask(engine, commands[engine], queries)))
         # DISTINCT gives a list in no order, another one at each call.
         for key, rows in answers.items():
@@ -333,9 +365,9 @@ def main():
             for other in one.get(engine, [])[1:]:
                 for count, arguments, after in calls_of(other):
                     a, b = (values[engine].get((name, arguments, after)) for name in (one[engine][0], other))
-                    if count == one["arguments"] and a is not None and b is not None and not same(a, b):
+                    if one["arguments"] in (None, count) and a is not None and b is not None and not same(a, b):
                         wrong += 1
-                        print(f"{engine}: {other}({arguments}) gives {b}, {one[engine][0]} {a}")
+                        print(f"{engine}: {filled(other, arguments)} gives {b}, {filled(one[engine][0], arguments)} {a}")
 
     versions = {"sqlite": sqlite3.sqlite_version}
     for engine in ENGINES[:3] + ENGINES[4:]:
@@ -362,7 +394,7 @@ def main():
             lines += [f"        {', '.join(engines)}: {quoted(readable(row))}" for engines, row in grouped(rows)]
     head = f"""\
 # Functions that give another value in another engine, under one name or
-# under the names of meanings.yaml.
+# under the names of one meaning.
 #
 # Written by tools/compare_functions.py, which asks the servers: do not
 # change it by hand. Versions: {', '.join(f'{engine} {versions[engine]}' for engine in ENGINES)}.

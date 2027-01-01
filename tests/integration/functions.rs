@@ -171,13 +171,13 @@ fn writes_a_function_with_others() {
             MySql,
             ClickHouse,
             "trim(LEADING 'é' FROM a)",
-            "replaceRegexpAll(a, '^[é]+', '')",
+            "replaceRegexpAll(a, concat('^[', regexpQuoteMeta('é'), ']+'), '')",
         ),
         (
             PostgreSql,
             ClickHouse,
             r"BTRIM(a, 'é]\')",
-            r"replaceRegexpAll(a, '^[é\\]\\\\]+|[é\\]\\\\]+$', '')",
+            r"replaceRegexpAll(a, concat('^[', regexpQuoteMeta('é]\\'), ']+|[', regexpQuoteMeta('é]\\'), ']+$'), '')",
         ),
         // NULL with a NULL, or without it.
         (
@@ -186,7 +186,7 @@ fn writes_a_function_with_others() {
             "CONCAT(a, ' ', b + 1)",
             "(CAST(a AS TEXT) || ' ' || CAST(b + 1 AS TEXT))",
         ),
-        (MySql, PostgreSql, "CONCAT('a', 'b')", "CONCAT('a', 'b')"),
+        (MySql, PostgreSql, "CONCAT('a', 'b')", "('a' || 'b')"),
         (MySql, ClickHouse, "CONCAT(a, b)", "CONCAT(a, b)"),
         (PostgreSql, DuckDb, "CONCAT(a, b)", "CONCAT(a, b)"),
         (
@@ -210,6 +210,13 @@ fn writes_a_function_with_others() {
             "WEEKDAY(a)",
             "(CAST(EXTRACT(ISODOW FROM a) AS INTEGER) - 1)",
         ),
+        // The small letters of the call, but in a string.
+        (
+            DuckDb,
+            PostgreSql,
+            "sha256(a)",
+            "encode(sha256(convert_to(a, 'UTF8')), 'hex')",
+        ),
         (MySql, ClickHouse, "DAYOFWEEK(a)", "toDayOfWeek(a, 3)"),
         (ClickHouse, MySql, "toDayOfWeek(a, 1)", "WEEKDAY(a)"),
         (PostgreSql, ClickHouse, "md5(a)", "lower(hex(MD5(a)))"),
@@ -222,6 +229,20 @@ fn writes_a_function_with_others() {
     ] {
         let result = written(from, to, call, DEFAULT);
         assert_eq!(result.as_deref(), Ok(expected), "{call}");
+    }
+}
+
+#[test]
+fn writes_the_first_call_that_the_version_has() {
+    let script = Script::new("SELECT CONCAT(a, 'x')", Dialect::latest(PostgreSql));
+    for (version, expected) in [
+        ("3.44.0", "SELECT CONCAT(a, 'x')"),
+        ("3.42.0", "SELECT (coalesce(CAST(a AS TEXT), '') || 'x')"),
+    ] {
+        let target = Dialect::parse(Sqlite, version).unwrap();
+        let written = script.write_for(target, DEFAULT).unwrap();
+        assert_eq!(written.text, expected, "{version}");
+        assert!(written.warnings.is_empty(), "{version}");
     }
 }
 
@@ -252,20 +273,20 @@ fn writes_a_difference_of_dates() {
             MySql,
             ClickHouse,
             "DATEDIFF(a, b)",
-            "date_diff('day', toDate32(b), toDate32(a))",
+            "dateDiff('day', toDate32(b), toDate32(a))",
         ),
-        (DuckDb, MySql, "datediff('day', a, b)", "DATEDIFF(b, a)"),
+        (DuckDb, MySql, "datediff('day', a, b)", "datediff(b, a)"),
         (
             DuckDb,
             MariaDb,
             "date_diff('month', a, b)",
-            "PERIOD_DIFF(DATE_FORMAT(b, '%Y%m'), DATE_FORMAT(a, '%Y%m'))",
+            "period_diff(date_format(b, '%Y%m'), date_format(a, '%Y%m'))",
         ),
         (
             DuckDb,
             PostgreSql,
             "date_diff('year', a, b)",
-            "CAST(EXTRACT(YEAR FROM b) - EXTRACT(YEAR FROM a) AS INTEGER)",
+            "cast(extract(year from b) - extract(year from a) as integer)",
         ),
         (
             ClickHouse,
@@ -278,7 +299,7 @@ fn writes_a_difference_of_dates() {
             DuckDb,
             ClickHouse,
             "date_diff('week', a, b)",
-            "intDiv(date_diff('day', a, b), 7)",
+            "intDiv(dateDiff('day', a, b), 7)",
         ),
         (
             ClickHouse,
@@ -301,6 +322,13 @@ fn writes_a_difference_of_dates() {
 fn writes_what_another_engine_takes_otherwise() {
     for (from, to, call, expected, told) in [
         (MySql, PostgreSql, "TIME(a)", "CAST(a AS TIME)", false),
+        (
+            MySql,
+            PostgreSql,
+            "TIME('10:11:12')",
+            "CAST('10:11:12' AS TIME)",
+            false,
+        ),
         (
             MySql,
             PostgreSql,
@@ -389,14 +417,14 @@ fn writes_a_change_of_json() {
             DuckDb,
             MySql,
             "json_set(a, '$.b', '9')",
-            "json_set(a, '$.b', CAST('9' AS JSON))",
+            "json_set(a, '$.b', cast('9' as json))",
             false,
         ),
         (
             DuckDb,
             MariaDb,
             "json_set(a, '$.b', '9')",
-            "json_set(a, '$.b', JSON_EXTRACT('9', '$'))",
+            "json_set(a, '$.b', json_extract('9', '$'))",
             false,
         ),
         // SQLite has no boolean.
@@ -673,6 +701,8 @@ fn tells_a_function_that_the_target_may_not_have() {
     for (from, to, call, known) in [
         (ClickHouse, MySql, "cityHash64(a)", false),
         (MySql, PostgreSql, "my_function(a)", false),
+        // A date is no time for the others: 00:20:24 in MySQL.
+        (MySql, DuckDb, "TIME('2024-02-29')", false),
         (MySql, PostgreSql, "IFNULL(a, b)", false),
         (MySql, Sqlite, "IFNULL(a, b)", true),
         // Words of the grammars, in no list of a server.

@@ -1,5 +1,5 @@
 # Functions that give another value in another engine, under one name or
-# under the names of meanings.yaml.
+# under the names of one meaning.
 #
 # Written by tools/compare_functions.py, which asks the servers: do not
 # change it by hand. Versions: mysql 26.10.0, mariadb 13.0.2, postgresql 19.0, sqlite 3.50.4, duckdb 2.0.1, clickhouse 26.12.4.14.
@@ -1002,11 +1002,21 @@ differences:
         postgresql, duckdb, clickhouse: 'bc'
   - meaning: count of the bits at 1
     calls:
+      - call: '(0.5)'
+        arguments: 1
+        postgresql: '1'
+        clickhouse: '9'
       - call: '(-2)'
         arguments: 1
-        mysql, mariadb: '63'
+        mysql, mariadb, postgresql: '63'
         duckdb: '31'
         clickhouse: '7'
+  - meaning: conversion to a timestamp, with a time added
+    calls:
+      - call: '(DATE ''2024-02-29'', DATE ''2026-12-31'')'
+        arguments: 2
+        mysql: '2024-02-29 00:00:00'
+        mariadb: 'NULL'
 
 # No call was taken by both engines: nothing is known of them.
 never_compared:

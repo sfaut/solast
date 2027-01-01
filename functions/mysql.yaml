@@ -6,6 +6,226 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts bytes.
+    calls:
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+      - LENGTH({a})
+  natural logarithm:
+    comment: LOG of one argument is the natural one.
+    calls:
+      - LN({a})
+      - LOG({a})
+  logarithm in base 10:
+    calls:
+      - LOG10({a})
+  capitals:
+    calls:
+      - UPPER({a})
+      - UCASE({a})
+  small letters:
+    calls:
+      - LOWER({a})
+      - LCASE({a})
+  characters in the reverse order:
+    calls:
+      - REVERSE({a})
+  first characters:
+    calls:
+      - LEFT({a}, {b})
+  last characters:
+    calls:
+      - RIGHT({a}, {b})
+  standard deviation of a population:
+    comment: STDDEV divides by the count of the rows.
+    calls:
+      - STDDEV_POP({a})
+      - STDDEV({a})
+      - STD({a})
+  standard deviation of a sample:
+    calls:
+      - STDDEV_SAMP({a})
+  variance of a population:
+    comment: VARIANCE divides by the count of the rows.
+    calls:
+      - VAR_POP({a})
+      - VARIANCE({a})
+  variance of a sample:
+    calls:
+      - VAR_SAMP({a})
+  count of the bits at 1:
+    calls:
+      - BIT_COUNT({a})
+  start of the month:
+    comment: DATE_FORMAT puts the day at 01 and gives a string, hence the CAST.
+    calls:
+      - CAST(DATE_FORMAT({a}, '%Y-%m-01') AS DATE)
+  day of the week, Sunday is 0:
+    comment: DAYOFWEEK counts from 1, Sunday.
+    calls:
+      - (DAYOFWEEK({a}) - 1)
+  day of the week, Sunday is 1:
+    calls:
+      - DAYOFWEEK({a})
+  day of the week, Monday is 0:
+    calls:
+      - WEEKDAY({a})
+  day of the week, Monday is 1:
+    comment: WEEKDAY counts from 0, Monday.
+    calls:
+      - (WEEKDAY({a}) + 1)
+  MD5 in hexadecimal:
+    calls:
+      - MD5({a})
+  SHA1 in hexadecimal:
+    calls:
+      - SHA1({a})
+      - SHA({a})
+  SHA256 in hexadecimal:
+    comment: The second argument is the count of bits.
+    calls:
+      - SHA2({a}, 256)
+  geometry from its text:
+    calls:
+      - ST_GeomFromText({a})
+      - ST_GeometryFromText({a})
+  concatenation, NULL gives NULL:
+    calls:
+      - CONCAT([{a}, ...])
+  concatenation, NULL is skipped:
+    comment: CONCAT_WS skips the NULL, and puts an empty string between the others.
+    calls:
+      - CONCAT_WS('', [{a}, ...])
+  characters from a place:
+    calls:
+      - SUBSTRING({a} FROM {b})
+      - SUBSTR({a} FROM {b})
+      - MID({a} FROM {b})
+      - SUBSTRING({a}, {b})
+      - SUBSTR({a}, {b})
+      - MID({a}, {b})
+  characters from a place, with a length:
+    calls:
+      - SUBSTRING({a} FROM {b} FOR {c})
+      - SUBSTR({a} FROM {b} FOR {c})
+      - MID({a} FROM {b} FOR {c})
+      - SUBSTRING({a}, {b}, {c})
+      - SUBSTR({a}, {b}, {c})
+      - MID({a}, {b}, {c})
+  characters from the first, with a length:
+    calls:
+      - SUBSTRING({a} FROM 1 FOR {b})
+      - SUBSTRING({a}, 1, {b})
+  spaces cut on both sides:
+    calls:
+      - TRIM({a})
+      - TRIM(BOTH FROM {a})
+  characters cut on both sides:
+    comment: The characters are one string here, cut as a whole.
+    calls:
+      - TRIM(BOTH {b} FROM {a})
+      - TRIM({b} FROM {a})
+  spaces cut at the start:
+    calls:
+      - TRIM(LEADING FROM {a})
+      - LTRIM({a})
+  characters cut at the start:
+    comment: The characters are one string here, cut as a whole.
+    calls:
+      - TRIM(LEADING {b} FROM {a})
+  spaces cut at the end:
+    calls:
+      - TRIM(TRAILING FROM {a})
+      - RTRIM({a})
+  characters cut at the end:
+    comment: The characters are one string here, cut as a whole.
+    calls:
+      - TRIM(TRAILING {b} FROM {a})
+  place of a text:
+    calls:
+      - POSITION({a} IN {b})
+      - LOCATE({a}, {b})
+      - INSTR({b}, {a})
+  days between two dates, or their texts:
+    near: days between two dates
+    comment: The last date comes first; a number as 20240229 is a date here alone.
+    calls:
+      - DATEDIFF({b:!number}, {a:!number})
+  days between two dates:
+    comment: The last date comes first.
+    calls:
+      - DATEDIFF({b}, {a})
+  weeks of seven days between two dates:
+    comment: DIV drops what is left of a week.
+    calls:
+      - (DATEDIFF({b}, {a}) DIV 7)
+  months between two dates:
+    comment: PERIOD_DIFF counts the months between two numbers made of the year and the month.
+    calls:
+      - PERIOD_DIFF(DATE_FORMAT({b}, '%Y%m'), DATE_FORMAT({a}, '%Y%m'))
+  years between two dates:
+    comment: YEAR has no sign in the latest versions of MySQL, and nothing goes under 0 without the CAST.
+    calls:
+      - (CAST(YEAR({b}) AS SIGNED) - CAST(YEAR({a}) AS SIGNED))
+  conversion to a time:
+    comment: 101112, or a text without its colons, is a time here alone.
+    calls:
+      - TIME({a:!compact})
+  conversion to a timestamp:
+    comment: A number as 20240229 is a date here alone.
+    calls:
+      - TIMESTAMP({a:!number})
+  conversion to a timestamp, with a time added:
+    comment: A number as 20240229 is a date here alone.
+    calls:
+      - TIMESTAMP({a:!number}, {b:!number})
+  characters of these bytes:
+    near: characters of these codes
+    comment: A code over 127 is a byte.
+    calls:
+      - CHAR([{a:!string}, ...])
+  JSON set with a value:
+    calls:
+      - JSON_SET({a}, {b}, {c}, ...)
+  JSON set with a comparison, 1 or 0:
+    comment: A comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_SET({a}, {b}, CAST({c} AS SIGNED))
+  JSON set with a text of JSON:
+    comment: The CAST reads the text as JSON.
+    calls:
+      - JSON_SET({a}, {b}, CAST({c} AS JSON))
+  JSON inserted with a value:
+    calls:
+      - JSON_INSERT({a}, {b}, {c}, ...)
+  JSON inserted with a comparison, 1 or 0:
+    comment: A comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_INSERT({a}, {b}, CAST({c} AS SIGNED))
+  JSON inserted with a text of JSON:
+    comment: The CAST reads the text as JSON.
+    calls:
+      - JSON_INSERT({a}, {b}, CAST({c} AS JSON))
+  JSON replaced with a value:
+    calls:
+      - JSON_REPLACE({a}, {b}, {c}, ...)
+  JSON replaced with a comparison, 1 or 0:
+    comment: A comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_REPLACE({a}, {b}, CAST({c} AS SIGNED))
+  JSON replaced with a text of JSON:
+    comment: The CAST reads the text as JSON.
+    calls:
+      - JSON_REPLACE({a}, {b}, CAST({c} AS JSON))
 
 functions:
   - abs

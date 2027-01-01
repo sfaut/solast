@@ -23,19 +23,31 @@ const { of } = Astro.props
 const engines = Object.keys(ENGINES) as Engine[]
 const read = (file: string) => parse(readFileSync(`../functions/${file}.yaml`, 'utf-8'))
 
-/** One line per meaning, with the name written for each engine. */
+/** `LENGTH({a})` is its name alone; a calculation is whole, its arguments without their marks. */
+function shown(written: string): string {
+  const call = written.replace(/\{(\w):!?\w+\}/g, '{$1}').replace(', ...)', ')')
+  // In their order: `DATEDIFF(b, a)` says more than its name.
+  const name = /^(\w+)\(\{a\}(, \{b\}(, \{c\})?)?\)$/.exec(call)?.[1]
+  return name ?? call.replace(/\{(\w)\}/g, '$1').replace(/\[(.*?\.\.\.)\]/, '$1')
+}
+
+/** One line per meaning, with what is written for each engine. */
 function meanings(): Line[] {
-  return read('meanings').meanings.map((one: Record<string, string>) => {
-    const groups: Line['groups'] = []
-    for (const engine of engines) {
-      const name = one[engine]?.split(', ')[0]
-      if (!name) continue
-      const group = groups.find(({ value }) => value === name)
+  const lines = new Map<string, Line>()
+  for (const engine of engines) {
+    const all: Record<string, { calls: (string | { call: string })[] }> = read(engine).meanings
+    for (const [title, { calls }] of Object.entries(all)) {
+      const line = lines.get(title) ?? { title, code: false, groups: [] }
+      lines.set(title, line)
+      const all = calls.map((one) => (typeof one === 'string' ? one : one.call))
+      // The one for any argument, before those of a kind: `{c:string}`.
+      const name = shown(all.find((call) => !/\{\w:\w/.test(call)) ?? all[0]!)
+      const group = line.groups.find(({ value }) => value === name)
       if (group) group.engines.push(ENGINES[engine])
-      else groups.push({ value: name, engines: [ENGINES[engine]] })
+      else line.groups.push({ value: name, engines: [ENGINES[engine]] })
     }
-    return { title: one.meaning!, code: false, groups }
-  })
+  }
+  return [...lines.values()]
 }
 
 /** One line per call of a function that has one name and several values. */
@@ -60,7 +72,7 @@ const lines = of === 'meanings' ? meanings() : differences()
   <thead>
     <tr>
       <th>{of === 'meanings' ? 'Meaning' : 'Call'}</th>
-      <th>{of === 'meanings' ? 'Name' : 'Value'}</th>
+      <th>{of === 'meanings' ? 'Written' : 'Value'}</th>
     </tr>
   </thead>
   <tbody>

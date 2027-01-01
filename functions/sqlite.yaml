@@ -5,6 +5,144 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts characters.
+    calls:
+      - LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+  natural logarithm:
+    calls:
+      - LN({a})
+  logarithm in base 10:
+    comment: LOG of one argument is in base 10.
+    calls:
+      - LOG10({a})
+      - LOG({a})
+  median:
+    calls:
+      - MEDIAN({a})
+  start of the month:
+    comment: date applies the change after the value.
+    calls:
+      - date({a}, 'start of month')
+  day of the week, Sunday is 0:
+    comment: strftime('%w') counts from 0, Sunday, and gives a text, hence the CAST.
+    calls:
+      - CAST(strftime('%w', {a}) AS INTEGER)
+  day of the week, Sunday is 1:
+    comment: strftime('%w') counts from 0, Sunday, and gives a text, hence the CAST.
+    calls:
+      - (CAST(strftime('%w', {a}) AS INTEGER) + 1)
+  day of the week, Monday is 0:
+    comment: strftime('%w') counts from 0, Sunday; six days later, modulo 7, puts Monday at 0.
+    calls:
+      - ((CAST(strftime('%w', {a}) AS INTEGER) + 6) % 7)
+  day of the week, Monday is 1:
+    comment: strftime('%w') counts from 0, Sunday; six days later, modulo 7, puts Monday at 0.
+    calls:
+      - ((CAST(strftime('%w', {a}) AS INTEGER) + 6) % 7 + 1)
+  concatenation, NULL gives NULL:
+    comment: Each value becomes a text, then || joins them and gives NULL when one is NULL.
+    calls:
+      - ([CAST({a} AS TEXT) || ...])
+  concatenation, NULL is skipped:
+    comment: Before CONCAT, each value becomes a text, and a NULL an empty one.
+    calls:
+      - CONCAT([{a}, ...])
+      - ([coalesce(CAST({a} AS TEXT), '') || ...])
+  characters from a place:
+    calls:
+      - SUBSTRING({a}, {b})
+      - SUBSTR({a}, {b})
+  characters from a place, with a length:
+    calls:
+      - SUBSTRING({a}, {b}, {c})
+      - SUBSTR({a}, {b}, {c})
+  characters from the first, with a length:
+    calls:
+      - SUBSTRING({a}, 1, {b})
+      - SUBSTR({a}, 1, {b})
+  spaces cut on both sides:
+    calls:
+      - TRIM({a})
+  characters cut on both sides:
+    calls:
+      - TRIM({a}, {b})
+  spaces cut at the start:
+    calls:
+      - LTRIM({a})
+  characters cut at the start:
+    calls:
+      - LTRIM({a}, {b})
+  spaces cut at the end:
+    calls:
+      - RTRIM({a})
+  characters cut at the end:
+    calls:
+      - RTRIM({a}, {b})
+  place of a text:
+    calls:
+      - INSTR({b}, {a})
+  days between two dates:
+    comment: julianday counts the days, and date drops the hours.
+    calls:
+      - CAST(julianday(date({b})) - julianday(date({a})) AS INTEGER)
+  weeks of seven days between two dates:
+    comment: julianday counts the days, and date drops the hours.
+    calls:
+      - (CAST(julianday(date({b})) - julianday(date({a})) AS INTEGER) / 7)
+  years between two dates:
+    comment: The subtraction makes numbers of the texts.
+    calls:
+      - (strftime('%Y', {b}) - strftime('%Y', {a}))
+  characters of these codes:
+    near: characters of these bytes
+    comment: A code is that of a character.
+    calls:
+      - CHAR([{a:!string}, ...])
+  JSON set with a value:
+    comment: A comparison is 1 or 0 here, hence the CASE to have a boolean in the JSON.
+    calls:
+      - JSON_SET({a}, {b}, json(CASE {c:boolean} WHEN 1 THEN 'true' WHEN 0 THEN 'false' END))
+      - JSON_SET({a}, {b}, {c:!boolean}, ...)
+  JSON set with a comparison, 1 or 0:
+    calls:
+      - JSON_SET({a}, {b}, {c:boolean}, ...)
+  JSON set with a text of JSON:
+    comment: json reads the text as JSON.
+    calls:
+      - JSON_SET({a}, {b}, json({c}))
+  JSON inserted with a value:
+    comment: A comparison is 1 or 0 here, hence the CASE to have a boolean in the JSON.
+    calls:
+      - JSON_INSERT({a}, {b}, json(CASE {c:boolean} WHEN 1 THEN 'true' WHEN 0 THEN 'false' END))
+      - JSON_INSERT({a}, {b}, {c:!boolean}, ...)
+  JSON inserted with a comparison, 1 or 0:
+    calls:
+      - JSON_INSERT({a}, {b}, {c:boolean}, ...)
+  JSON inserted with a text of JSON:
+    comment: json reads the text as JSON.
+    calls:
+      - JSON_INSERT({a}, {b}, json({c}))
+  JSON replaced with a value:
+    comment: A comparison is 1 or 0 here, hence the CASE to have a boolean in the JSON.
+    calls:
+      - JSON_REPLACE({a}, {b}, json(CASE {c:boolean} WHEN 1 THEN 'true' WHEN 0 THEN 'false' END))
+      - JSON_REPLACE({a}, {b}, {c:!boolean}, ...)
+  JSON replaced with a comparison, 1 or 0:
+    calls:
+      - JSON_REPLACE({a}, {b}, {c:boolean}, ...)
+  JSON replaced with a text of JSON:
+    comment: json reads the text as JSON.
+    calls:
+      - JSON_REPLACE({a}, {b}, json({c}))
 
 functions:
   - abs
@@ -63,6 +201,7 @@ functions:
   - json_tree
   - json_type
   - json_valid
+  - julianday
   - lag
   - last_value
   - lead

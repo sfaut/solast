@@ -12,14 +12,13 @@
 use crate::dialect::{Dialect, Engine};
 use crate::edit::{Edit, Edited, quote_name};
 use crate::forms::missing;
-use crate::functions::{self, Call, Piece};
+use crate::functions::{self, Piece, Writing};
 use crate::outline::{CALL, outline};
 use crate::script::Script;
 use crate::token::{Span, StringKind, Token, TokenKind};
 use crate::tree::{
-    BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Function, Ident, Limit, LimitForm,
-    Literal, LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind,
-    UnaryOperator,
+    BinaryOperator, Body, CastForm, CteBody, Expr, ExprKind, Ident, Limit, LimitForm, Literal,
+    LogicalOperator, Node, Query, Statement, StatementKind, Table, TableKind, UnaryOperator,
 };
 
 use Engine::{ClickHouse, DuckDb, MariaDb, MySql, PostgreSql, Sqlite};
@@ -351,11 +350,20 @@ impl<'a> Rewritten<'a> {
             }
         }
         comments += &comments_in(Span::new(at, self.span.end), edit, script);
+        // A string can be written twice, and is taken once.
+        let mut taken: Vec<(Span, String)> = Vec::new();
         for piece in &self.pieces {
             match piece {
                 Piece::Text(piece) => written += &spelled(piece),
                 Piece::Exact(piece) => written += piece,
-                Piece::Argument(argument) => written += &edit.take(argument.span),
+                Piece::Argument(argument) => {
+                    let span = argument.span;
+                    if !taken.iter().any(|(one, _)| *one == span) {
+                        taken.push((span, edit.take(span)));
+                    }
+                    let one = taken.iter().find(|(one, _)| *one == span);
+                    written += one.map_or("", |(_, text)| text);
+                }
             }
         }
         edit.replace(self.span, written + &comments);
@@ -593,11 +601,14 @@ impl<'a> Writer<'a> {
         let ExprKind::Function(function) = &expr.kind else {
             return false;
         };
-        let call = functions::read(function, self.source)
-            .filter(|call| functions::is_to_write(call, self.source.engine(), self.target));
-        let Some(call) = call else {
+        let (source, target) = (self.source.engine(), self.target.engine());
+        let Some(call) = functions::read(function, source) else {
             return false;
         };
+        let writing = call.write(function, source, self.target, self.options);
+        if matches!(writing, Writing::Name) {
+            return false;
+        }
         // `/*!80000 , 3 */`: what the server reads depends on its version.
         let conditional = self
             .tokens_in(expr.span)
@@ -606,29 +617,22 @@ impl<'a> Writer<'a> {
         if conditional {
             return false;
         }
-        let (source, target) = (self.source.engine(), self.target.engine());
-        for (kind, message) in functions::differences(&call, source, target) {
+        for (kind, message) in call.differences(function, source, target) {
             self.warnings.push(Warning {
                 kind,
                 span: expr.span,
                 message,
             });
         }
-        let Some(pieces) = functions::write(&call, self.target, self.options.verbose) else {
-            self.refuse(expr.span);
-            return true;
-        };
-        // A digest that the target does not have stays as it is.
-        if let (Call::Digest { .. }, Piece::Text(before)) = (call, &pieces[0]) {
-            let name = before.split('(').next().unwrap_or_default();
-            if source != target && !functions::is_known(name, self.target) {
-                self.unknown(expr.span, name);
+        let pieces = match writing {
+            Writing::Pieces(pieces) => pieces,
+            Writing::Refused => {
+                self.refuse(expr.span);
+                return true;
             }
-        }
-        let readable = functions::read(function, self.target) == Some(call);
-        if let Some(pieces) = self.chosen(function, pieces, readable)
-            && !self.is_written(expr, &pieces)
-        {
+            Writing::Name | Writing::Same => return true,
+        };
+        if !self.is_written(expr, &pieces) {
             // `f(SELECT 1)`: a query without its parentheses.
             let is_bare = |argument: &Expr| {
                 matches!(argument.kind, ExprKind::Subquery(_))
@@ -665,9 +669,8 @@ impl<'a> Writer<'a> {
         };
         let (source, target) = (self.source.engine(), self.target.engine());
         let name = function.name.last();
-        let meaning = functions::meaning(function, source).filter(|one| one.is_in(self.target));
-        if let Some(meaning) = meaning
-            && let Some(new) = meaning.name(&name.value, self.target, self.options.canonical)
+        let meaning = functions::renamed(function, source, self.target, self.options.canonical);
+        if let Some((_, Some(new))) = meaning
             // `MEDIAN` is `median` in ClickHouse, where the case counts.
             && !(new.eq_ignore_ascii_case(&name.value)
                 && functions::is_known(&name.value, self.target))
@@ -690,10 +693,19 @@ impl<'a> Writer<'a> {
             self.unknown(expr.span, &name.value);
             return;
         }
-        let label = meaning.map_or(name.value.as_str(), |one| one.label());
-        if let Some(message) = functions::difference(label, function, source, target) {
+        let found = match functions::read(function, source).filter(|_| meaning.is_some()) {
+            Some(call) => call.differences(function, source, target),
+            None => {
+                let label = meaning.map_or(name.value.as_str(), |(meaning, _)| meaning);
+                functions::difference(label, function, source, target)
+                    .map(|message| (WarningKind::DifferentValue, message))
+                    .into_iter()
+                    .collect()
+            }
+        };
+        for (kind, message) in found {
             self.warnings.push(Warning {
-                kind: WarningKind::DifferentValue,
+                kind,
                 span: expr.span,
                 message,
             });
@@ -711,35 +723,6 @@ impl<'a> Writer<'a> {
                 self.target.version()
             ),
         });
-    }
-
-    /// The pieces of a call by the options; `None` to leave it as it is.
-    fn chosen(
-        &self,
-        function: &Function,
-        mut pieces: Vec<Piece<'a>>,
-        readable: bool,
-    ) -> Option<Vec<Piece<'a>>> {
-        let named = match &pieces[0] {
-            Piece::Text(name) => function.name.is(name.trim_end_matches('(')),
-            Piece::Exact(name) => function.name.is(name.trim_end_matches('(')),
-            Piece::Argument(_) => false,
-        };
-        if !readable || self.options.canonical && !named {
-            return Some(pieces);
-        }
-        if !self.options.verbose {
-            return None;
-        }
-        // The alias stays, with its words when the target reads them.
-        if !named {
-            let alias = ["SUBSTR(", "MID("]
-                .into_iter()
-                .find(|alias| function.name.is(alias.trim_end_matches('(')))
-                .filter(|_| self.target.engine().is_mysql_family())?;
-            pieces[0] = Piece::Text(alias);
-        }
-        Some(pieces)
     }
 
     /// Is the call written so already, but for its case, its spaces and its

@@ -6,6 +6,189 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts characters.
+    calls:
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+      - LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+  natural logarithm:
+    calls:
+      - LN({a})
+  logarithm in base 10:
+    comment: LOG of one argument is in base 10.
+    calls:
+      - LOG10({a})
+      - LOG({a})
+  capitals:
+    calls:
+      - UPPER({a})
+  small letters:
+    calls:
+      - LOWER({a})
+  characters in the reverse order:
+    calls:
+      - REVERSE({a})
+  first characters:
+    calls:
+      - LEFT({a}, {b})
+  last characters:
+    calls:
+      - RIGHT({a}, {b})
+  standard deviation of a population:
+    calls:
+      - STDDEV_POP({a})
+  standard deviation of a sample:
+    comment: STDDEV divides by the count of the rows less one.
+    calls:
+      - STDDEV_SAMP({a})
+      - STDDEV({a})
+  variance of a population:
+    calls:
+      - VAR_POP({a})
+  variance of a sample:
+    comment: VARIANCE divides by the count of the rows less one.
+    calls:
+      - VAR_SAMP({a})
+      - VARIANCE({a})
+  median:
+    comment: The value in the middle of the sorted rows, between two when their count is even.
+    calls:
+      - PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY {a})
+  start of the month:
+    comment: date_trunc gives a timestamp, hence the CAST.
+    calls:
+      - CAST(date_trunc('month', {a}) AS DATE)
+  day of the week, Sunday is 0:
+    comment: DOW counts from 0, Sunday; EXTRACT gives a number with decimals, hence the CAST.
+    calls:
+      - CAST(EXTRACT(DOW FROM {a}) AS INTEGER)
+  day of the week, Sunday is 1:
+    comment: DOW counts from 0, Sunday; EXTRACT gives a number with decimals, hence the CAST.
+    calls:
+      - (CAST(EXTRACT(DOW FROM {a}) AS INTEGER) + 1)
+  day of the week, Monday is 0:
+    comment: ISODOW counts from 1, Monday; EXTRACT gives a number with decimals, hence the CAST.
+    calls:
+      - (CAST(EXTRACT(ISODOW FROM {a}) AS INTEGER) - 1)
+  day of the week, Monday is 1:
+    comment: ISODOW counts from 1, Monday; EXTRACT gives a number with decimals, hence the CAST.
+    calls:
+      - CAST(EXTRACT(ISODOW FROM {a}) AS INTEGER)
+  MD5 in hexadecimal:
+    calls:
+      - MD5({a})
+  SHA256 in hexadecimal:
+    comment: SHA256 takes bytes and gives bytes.
+    calls:
+      - ENCODE(SHA256(CONVERT_TO({a}, 'UTF8')), 'hex')
+  concatenation, NULL gives NULL:
+    comment: Each value becomes a text, then || joins them and gives NULL when one is NULL.
+    calls:
+      - ([CAST({a} AS TEXT) || ...])
+  concatenation, NULL is skipped:
+    calls:
+      - CONCAT([{a}, ...])
+  characters from a place:
+    comment: With a string, it is a regular expression.
+    calls:
+      - SUBSTRING({a} FROM {b:!string})
+      - SUBSTRING({a}, {b:!string})
+      - SUBSTR({a}, {b:!string})
+  characters from a place, with a length:
+    comment: With a string, it is a regular expression.
+    calls:
+      - SUBSTRING({a} FROM {b:!string} FOR {c})
+      - SUBSTRING({a}, {b:!string}, {c})
+      - SUBSTR({a}, {b:!string}, {c})
+      - SUBSTRING({a} FOR {c} FROM {b:!string})
+  characters from the first, with a length:
+    calls:
+      - SUBSTRING({a} FROM 1 FOR {b})
+      - SUBSTRING({a}, 1, {b})
+      - SUBSTRING({a} FOR {b})
+  spaces cut on both sides:
+    calls:
+      - TRIM({a})
+      - BTRIM({a})
+      - TRIM(BOTH FROM {a})
+      - TRIM(BOTH {a})
+  characters cut on both sides:
+    calls:
+      - TRIM(BOTH {b} FROM {a})
+      - TRIM({a}, {b})
+      - BTRIM({a}, {b})
+      - TRIM({b} FROM {a})
+      - TRIM(BOTH {a}, {b})
+  spaces cut at the start:
+    calls:
+      - TRIM(LEADING FROM {a})
+      - LTRIM({a})
+      - TRIM(LEADING {a})
+  characters cut at the start:
+    calls:
+      - TRIM(LEADING {b} FROM {a})
+      - LTRIM({a}, {b})
+      - TRIM(LEADING {a}, {b})
+  spaces cut at the end:
+    calls:
+      - TRIM(TRAILING FROM {a})
+      - RTRIM({a})
+      - TRIM(TRAILING {a})
+  characters cut at the end:
+    calls:
+      - TRIM(TRAILING {b} FROM {a})
+      - RTRIM({a}, {b})
+      - TRIM(TRAILING {a}, {b})
+  place of a text:
+    calls:
+      - POSITION({a} IN {b})
+      - STRPOS({b}, {a})
+  days between two dates:
+    comment: The difference of two dates is a count of days.
+    calls:
+      - (CAST({b} AS DATE) - CAST({a} AS DATE))
+  weeks of seven days between two dates:
+    comment: The division of two whole numbers drops what is left of a week.
+    calls:
+      - ((CAST({b} AS DATE) - CAST({a} AS DATE)) / 7)
+  years between two dates:
+    comment: EXTRACT gives a number with decimals, hence the CAST.
+    calls:
+      - CAST(EXTRACT(YEAR FROM {b}) - EXTRACT(YEAR FROM {a}) AS INTEGER)
+  conversion to a time:
+    comment: The CAST reads a text, and keeps the time of a timestamp.
+    calls:
+      - CAST({a} AS TIME)
+  conversion to a timestamp:
+    comment: The CAST reads a text, and puts a date at midnight.
+    calls:
+      - CAST({a} AS TIMESTAMP)
+  conversion to a timestamp, with a time added:
+    comment: The time is added as an interval.
+    calls:
+      - (CAST({a} AS TIMESTAMP) + CAST({b} AS INTERVAL))
+  characters of these codes:
+    comment: CHR takes one code.
+    calls:
+      - ([CHR({a}) || ...])
+  most frequent value:
+    comment: The most frequent of the sorted rows, and the smallest among those as frequent.
+    calls:
+      - MODE() WITHIN GROUP (ORDER BY {a})
+  count of the bits at 1:
+    comment: BIT_COUNT takes bits, hence the 64 of a BIGINT; before it, the length of these bits without the 0.
+    calls:
+      - BIT_COUNT(CAST(CAST({a} AS BIGINT) AS BIT(64)))
+      - LENGTH(REPLACE(CAST(CAST(CAST({a} AS BIGINT) AS BIT(64)) AS TEXT), '0', ''))
 
 functions:
   - abbrev

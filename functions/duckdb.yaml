@@ -5,6 +5,255 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts characters.
+    calls:
+      - LENGTH({a})
+      - LEN({a})
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+  length in bytes:
+    comment: OCTET_LENGTH takes a BLOB alone, and no text.
+    calls:
+      - STRLEN({a})
+  natural logarithm:
+    calls:
+      - LN({a})
+  logarithm in base 10:
+    comment: LOG of one argument is in base 10.
+    calls:
+      - LOG10({a})
+      - LOG({a})
+  capitals:
+    calls:
+      - UPPER({a})
+      - UCASE({a})
+  small letters:
+    calls:
+      - LOWER({a})
+      - LCASE({a})
+  characters in the reverse order:
+    calls:
+      - REVERSE({a})
+  first characters:
+    calls:
+      - LEFT({a}, {b})
+  last characters:
+    calls:
+      - RIGHT({a}, {b})
+  standard deviation of a population:
+    calls:
+      - STDDEV_POP({a})
+  standard deviation of a sample:
+    comment: STDDEV divides by the count of the rows less one.
+    calls:
+      - STDDEV_SAMP({a})
+      - STDDEV({a})
+  variance of a population:
+    calls:
+      - VAR_POP({a})
+  variance of a sample:
+    comment: VARIANCE divides by the count of the rows less one.
+    calls:
+      - VAR_SAMP({a})
+      - VARIANCE({a})
+  median:
+    calls:
+      - MEDIAN({a})
+  count of the bits at 1:
+    calls:
+      - BIT_COUNT({a})
+  start of the month:
+    comment: date_trunc of a timestamp gives a timestamp, hence the CAST.
+    calls:
+      - CAST(date_trunc('month', {a}) AS DATE)
+  day of the week, Sunday is 0:
+    calls:
+      - dayofweek({a})
+      - weekday({a})
+  day of the week, Sunday is 1:
+    comment: dayofweek counts from 0, Sunday.
+    calls:
+      - (dayofweek({a}) + 1)
+  day of the week, Monday is 0:
+    comment: isodow counts from 1, Monday.
+    calls:
+      - (isodow({a}) - 1)
+  day of the week, Monday is 1:
+    calls:
+      - isodow({a})
+  MD5 in hexadecimal:
+    calls:
+      - MD5({a})
+  SHA1 in hexadecimal:
+    calls:
+      - SHA1({a})
+  SHA256 in hexadecimal:
+    calls:
+      - SHA256({a})
+  geometry from its text:
+    comment: The type reads the text by itself.
+    calls:
+      - CAST({a} AS GEOMETRY)
+  concatenation, NULL gives NULL:
+    comment: Each value becomes a text, then || joins them and gives NULL when one is NULL.
+    calls:
+      - ([CAST({a} AS TEXT) || ...])
+  concatenation, NULL is skipped:
+    calls:
+      - CONCAT([{a}, ...])
+  characters from a place:
+    calls:
+      - SUBSTRING({a} FROM {b})
+      - SUBSTRING({a}, {b})
+      - SUBSTR({a}, {b})
+  characters from a place, with a length:
+    calls:
+      - SUBSTRING({a} FROM {b} FOR {c})
+      - SUBSTRING({a}, {b}, {c})
+      - SUBSTR({a}, {b}, {c})
+  characters from the first, with a length:
+    calls:
+      - SUBSTRING({a} FROM 1 FOR {b})
+      - SUBSTRING({a}, 1, {b})
+      - SUBSTRING({a} FOR {b})
+  spaces cut on both sides:
+    calls:
+      - TRIM({a})
+      - TRIM(BOTH FROM {a})
+      - TRIM(BOTH {a})
+  characters cut on both sides:
+    calls:
+      - TRIM(BOTH {b} FROM {a})
+      - TRIM({a}, {b})
+      - TRIM({b} FROM {a})
+      - TRIM(BOTH {a}, {b})
+  spaces cut at the start:
+    calls:
+      - TRIM(LEADING FROM {a})
+      - LTRIM({a})
+      - TRIM(LEADING {a})
+  characters cut at the start:
+    calls:
+      - TRIM(LEADING {b} FROM {a})
+      - LTRIM({a}, {b})
+      - TRIM(LEADING {a}, {b})
+  spaces cut at the end:
+    calls:
+      - TRIM(TRAILING FROM {a})
+      - RTRIM({a})
+      - TRIM(TRAILING {a})
+  characters cut at the end:
+    calls:
+      - TRIM(TRAILING {b} FROM {a})
+      - RTRIM({a}, {b})
+      - TRIM(TRAILING {a}, {b})
+  place of a text:
+    calls:
+      - POSITION({a} IN {b})
+      - STRPOS({b}, {a})
+      - INSTR({b}, {a})
+  days between two dates, or their texts:
+    comment: A text is no date for date_diff, hence the CAST.
+    calls:
+      - date_diff('day', CAST({a} AS DATE), CAST({b} AS DATE))
+  days between two dates:
+    calls:
+      - date_diff('day', {a}, {b})
+      - date_diff('days', {a}, {b})
+      - date_diff('d', {a}, {b})
+      - datediff('day', {a}, {b})
+      - datediff('days', {a}, {b})
+      - datediff('d', {a}, {b})
+  weeks of seven days between two dates:
+    calls:
+      - date_diff('week', {a}, {b})
+      - date_diff('weeks', {a}, {b})
+      - datediff('week', {a}, {b})
+      - datediff('weeks', {a}, {b})
+  Mondays between two dates:
+    comment: A week has seven days here; from one Monday to the other, they are those of the calendar.
+    calls:
+      - date_diff('week', date_trunc('week', {a}), date_trunc('week', {b}))
+  months between two dates:
+    calls:
+      - date_diff('month', {a}, {b})
+      - date_diff('months', {a}, {b})
+      - datediff('month', {a}, {b})
+      - datediff('months', {a}, {b})
+  years between two dates:
+    calls:
+      - date_diff('year', {a}, {b})
+      - date_diff('years', {a}, {b})
+      - datediff('year', {a}, {b})
+      - datediff('years', {a}, {b})
+  conversion to a time:
+    comment: The CAST reads a text, and keeps the time of a timestamp.
+    calls:
+      - CAST({a} AS TIME)
+  conversion to a timestamp:
+    comment: The CAST reads a text, and puts a date at midnight.
+    calls:
+      - CAST({a} AS TIMESTAMP)
+  conversion to a timestamp, with a time added:
+    comment: The time is added as an interval, by its text since a time makes none.
+    calls:
+      - (CAST({a} AS TIMESTAMP) + CAST({b:string} AS INTERVAL))
+      - (CAST({a} AS TIMESTAMP) + CAST(CAST({b} AS TEXT) AS INTERVAL))
+  characters of these codes:
+    comment: CHR takes one code.
+    calls:
+      - ([CHR({a}) || ...])
+  most frequent value, the first one:
+    near: most frequent value
+    comment: MODE does not choose the same one in DuckDB and PostgreSQL among values as frequent
+    warning: DifferentValue
+    calls:
+      - MODE({a})
+  JSON set with a value:
+    comment: The value is a text of JSON here, hence to_json; a NULL becomes the null of JSON, or the whole would be NULL.
+    calls:
+      - JSON_SET({a}, {b}, to_json({c:string}))
+      - JSON_SET({a}, {b}, to_json({c:number}))
+      - JSON_SET({a}, {b}, coalesce(to_json({c}), 'null'))
+  JSON set with a comparison, 1 or 0:
+    comment: As for a value; a comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_SET({a}, {b}, coalesce(to_json(CAST({c} AS INTEGER)), 'null'))
+  JSON set with a text of JSON:
+    calls:
+      - JSON_SET({a}, {b}, {c})
+  JSON inserted with a value:
+    comment: The value is a text of JSON here, hence to_json; a NULL becomes the null of JSON, or the whole would be NULL.
+    calls:
+      - JSON_INSERT({a}, {b}, to_json({c:string}))
+      - JSON_INSERT({a}, {b}, to_json({c:number}))
+      - JSON_INSERT({a}, {b}, coalesce(to_json({c}), 'null'))
+  JSON inserted with a comparison, 1 or 0:
+    comment: As for a value; a comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_INSERT({a}, {b}, coalesce(to_json(CAST({c} AS INTEGER)), 'null'))
+  JSON inserted with a text of JSON:
+    calls:
+      - JSON_INSERT({a}, {b}, {c})
+  JSON replaced with a value:
+    comment: The value is a text of JSON here, hence to_json; a NULL becomes the null of JSON, or the whole would be NULL.
+    calls:
+      - JSON_REPLACE({a}, {b}, to_json({c:string}))
+      - JSON_REPLACE({a}, {b}, to_json({c:number}))
+      - JSON_REPLACE({a}, {b}, coalesce(to_json({c}), 'null'))
+  JSON replaced with a comparison, 1 or 0:
+    comment: As for a value; a comparison is true in JSON here, and 1 in SQLite, hence the CAST.
+    calls:
+      - JSON_REPLACE({a}, {b}, coalesce(to_json(CAST({c} AS INTEGER)), 'null'))
+  JSON replaced with a text of JSON:
+    calls:
+      - JSON_REPLACE({a}, {b}, {c})
 
 functions:
   - abs
