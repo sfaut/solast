@@ -4,9 +4,9 @@
 //! `read`, those of the engines in `write`, and in `differences` what the
 //! servers do not compute alike.
 //!
-//! What a name alone tells is in the files of `functions/`: the names that
-//! the engines give to one meaning (`meanings.yaml`), the calls whose values
-//! differ (`differences.yaml`), and the functions of each engine.
+//! What a name alone tells is in the files of `functions/`: for each engine,
+//! the functions it knows and the names it gives to a meaning
+//! (`<engine>.yaml`), and the calls whose values differ (`differences.yaml`).
 //!
 //! The values were compared on 2026-12-31 on MySQL 8.0.11 and 26.10.0,
 //! MariaDB 10.6.3 and 13.0.2, PostgreSQL 12.0 and 19.0, SQLite 3.50.4,
@@ -458,7 +458,7 @@ pub(crate) fn read(function: &Function, dialect: Dialect) -> Option<Call<'_>> {
 }
 
 /// Is the call to write for `target`? The others keep their own name, and
-/// what `meanings.yaml` and `differences.yaml` tell of it.
+/// what the files of `functions/` tell of it.
 pub(crate) fn is_to_write(call: &Call<'_>, source: Engine, target: Dialect) -> bool {
     let engine = target.engine();
     match *call {

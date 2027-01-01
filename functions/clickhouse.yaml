@@ -6,6 +6,68 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts bytes.
+    calls:
+      - lengthUTF8({a})
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+      - LENGTH({a})
+  natural logarithm:
+    comment: LOG is the natural one.
+    calls:
+      - LN({a})
+      - LOG({a})
+  logarithm in base 10:
+    calls:
+      - LOG10({a})
+  capitals:
+    comment: UPPER changes the letters of ASCII alone.
+    calls:
+      - upperUTF8({a})
+  small letters:
+    comment: LOWER changes the letters of ASCII alone.
+    calls:
+      - lowerUTF8({a})
+  characters in the reverse order:
+    comment: REVERSE turns the bytes, and breaks a letter made of several.
+    calls:
+      - reverseUTF8({a})
+  first characters:
+    comment: LEFT counts bytes.
+    calls:
+      - leftUTF8({a}, {b})
+  last characters:
+    comment: RIGHT counts bytes.
+    calls:
+      - rightUTF8({a}, {b})
+  standard deviation of a population:
+    calls:
+      - STDDEV_POP({a})
+  standard deviation of a sample:
+    calls:
+      - STDDEV_SAMP({a})
+  variance of a population:
+    calls:
+      - VAR_POP({a})
+  variance of a sample:
+    calls:
+      - VAR_SAMP({a})
+  median:
+    comment: Its name counts with its case.
+    calls:
+      - median({a})
+  count of the bits at 1:
+    calls:
+      - bitCount({a})
 
 functions:
   - { name: abs, any_case: true }

@@ -6,6 +6,65 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts bytes.
+    calls:
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+      - LENGTH({a})
+  natural logarithm:
+    comment: LOG of one argument is the natural one.
+    calls:
+      - LN({a})
+      - LOG({a})
+  logarithm in base 10:
+    calls:
+      - LOG10({a})
+  capitals:
+    calls:
+      - UPPER({a})
+      - UCASE({a})
+  small letters:
+    calls:
+      - LOWER({a})
+      - LCASE({a})
+  characters in the reverse order:
+    calls:
+      - REVERSE({a})
+  first characters:
+    calls:
+      - LEFT({a}, {b})
+  last characters:
+    calls:
+      - RIGHT({a}, {b})
+  standard deviation of a population:
+    comment: STDDEV divides by the count of the rows.
+    calls:
+      - STDDEV_POP({a})
+      - STDDEV({a})
+      - STD({a})
+  standard deviation of a sample:
+    calls:
+      - STDDEV_SAMP({a})
+  variance of a population:
+    comment: VARIANCE divides by the count of the rows.
+    calls:
+      - VAR_POP({a})
+      - VARIANCE({a})
+  variance of a sample:
+    calls:
+      - VAR_SAMP({a})
+  count of the bits at 1:
+    calls:
+      - BIT_COUNT({a})
 
 functions:
   - abs

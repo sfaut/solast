@@ -5,6 +5,29 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts characters.
+    calls:
+      - LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+  natural logarithm:
+    calls:
+      - LN({a})
+  logarithm in base 10:
+    comment: LOG of one argument is in base 10.
+    calls:
+      - LOG10({a})
+      - LOG({a})
+  median:
+    calls:
+      - MEDIAN({a})
 
 functions:
   - abs

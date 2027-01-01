@@ -1,5 +1,6 @@
 """Compares on servers the functions that several engines have under one name,
-and the names of functions/meanings.yaml; writes functions/differences.yaml.
+and the calls of one meaning in functions/<engine>.yaml; writes
+functions/differences.yaml.
 
     python tools/compare_functions.py mysql="docker exec -i my mysql -uroot" ...
 
@@ -113,18 +114,16 @@ def read_functions(engine):
 
 def read_meanings():
     """Meaning, count of arguments, and names of each engine."""
-    meanings = []
-    for line in (FOLDER / "meanings.yaml").read_text("utf-8").splitlines():
-        found = re.match(r"  (?:- |  )(\w+): (.+)", line)
-        if not found:
-            continue
-        if found[1] == "meaning":
-            meanings.append({"meaning": found[2]})
-        elif found[1] == "arguments":
-            meanings[-1]["arguments"] = int(found[2])
-        else:
-            meanings[-1][found[1]] = found[2].split(", ")
-    return meanings
+    meanings = {}
+    for engine in ENGINES:
+        text = (FOLDER / f"{engine}.yaml").read_text("utf-8")
+        for line in text.split("\nmeanings:\n")[1].split("\nfunctions:\n")[0].splitlines():
+            if found := re.fullmatch(r"  (\S.*):", line):
+                one = meanings.setdefault(found[1], {"meaning": found[1]})
+            elif found := re.fullmatch(r"      - (\w+)\((.*)\)", line):
+                one["arguments"] = found[2].count("{")
+                one.setdefault(engine, []).append(found[1])
+    return list(meanings.values())
 
 
 def calls_of(name):
@@ -267,7 +266,7 @@ def differences(label, names, values, pairs):
 
 def own(name):
     """Engines for which Solast does not keep the name."""
-    if name == "octet_length":  # Of bytes alone in DuckDB: meanings.yaml.
+    if name == "octet_length":  # Of bytes alone in DuckDB: see its meanings.
         return {"duckdb"}
     return WRITTEN.get(name, set())
 
@@ -362,7 +361,7 @@ def main():
             lines += [f"        {', '.join(engines)}: {quoted(readable(row))}" for engines, row in grouped(rows)]
     head = f"""\
 # Functions that give another value in another engine, under one name or
-# under the names of meanings.yaml.
+# under the names of one meaning.
 #
 # Written by tools/compare_functions.py, which asks the servers: do not
 # change it by hand. Versions: {', '.join(f'{engine} {versions[engine]}' for engine in ENGINES)}.

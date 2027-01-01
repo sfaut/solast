@@ -1,5 +1,5 @@
 # Functions that give another value in another engine, under one name or
-# under the names of meanings.yaml.
+# under the names of one meaning.
 #
 # Written by tools/compare_functions.py, which asks the servers: do not
 # change it by hand. Versions: mysql 26.10.0, mariadb 13.0.2, postgresql 19.0, sqlite 3.50.4, duckdb 2.0.1, clickhouse 26.12.4.14.

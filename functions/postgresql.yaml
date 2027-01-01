@@ -6,6 +6,59 @@
 #
 # `since` is the first version tried that has the function, and `until` the
 # first one that no longer has it. The format is that of keywords/.
+#
+# `meanings` gives the calls of this engine for what the engines name
+# otherwise: docs/DEVELOPER.md tells how to write them.
+
+meanings:
+  length in characters:
+    comment: LENGTH counts characters.
+    calls:
+      - CHAR_LENGTH({a})
+      - CHARACTER_LENGTH({a})
+      - LENGTH({a})
+  length in bytes:
+    calls:
+      - OCTET_LENGTH({a})
+  natural logarithm:
+    calls:
+      - LN({a})
+  logarithm in base 10:
+    comment: LOG of one argument is in base 10.
+    calls:
+      - LOG10({a})
+      - LOG({a})
+  capitals:
+    calls:
+      - UPPER({a})
+  small letters:
+    calls:
+      - LOWER({a})
+  characters in the reverse order:
+    calls:
+      - REVERSE({a})
+  first characters:
+    calls:
+      - LEFT({a}, {b})
+  last characters:
+    calls:
+      - RIGHT({a}, {b})
+  standard deviation of a population:
+    calls:
+      - STDDEV_POP({a})
+  standard deviation of a sample:
+    comment: STDDEV divides by the count of the rows less one.
+    calls:
+      - STDDEV_SAMP({a})
+      - STDDEV({a})
+  variance of a population:
+    calls:
+      - VAR_POP({a})
+  variance of a sample:
+    comment: VARIANCE divides by the count of the rows less one.
+    calls:
+      - VAR_SAMP({a})
+      - VARIANCE({a})
 
 functions:
   - abbrev

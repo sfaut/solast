@@ -2,8 +2,9 @@
 //! (`functions/<engine>.yaml`) into Rust tables, so that the package reads no YAML when it runs, and depends on nothing.
 //!
 //! The files hold lists of words under a category, each one a name, or a name
-//! with its bounds and its mark (`{ name: X, since: '1.2' }`, on one line or on several):
-//! that is all this reader knows.
+//! with its bounds and its mark (`{ name: X, since: '1.2' }`, on one line or on several).
+//! Those of functions hold meanings too, each one with its calls and a comment
+//! on one line: that is all this reader knows.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -43,7 +44,9 @@ fn functions() -> String {
         let path = format!("functions/{engine}.yaml");
         println!("cargo::rerun-if-changed={path}");
         let text = fs::read_to_string(&path).expect("file of functions");
-        let mut words = read(&text, &path);
+        // `calls` reads what comes before.
+        let (_, list) = text.split_once("\nfunctions:\n").expect("functions");
+        let mut words = read(&format!("functions:\n{list}"), &path);
         words.sort_by_key(|word| word.name.to_ascii_uppercase());
         writeln!(
             code,
@@ -67,32 +70,89 @@ fn functions() -> String {
     code + &meanings() + &differences()
 }
 
-/// Code of the table of the names of one meaning.
+/// A call that an engine has for a meaning.
+struct Call {
+    name: String,
+    arguments: usize,
+}
+
+/// Code of the table of the names of one meaning, from the `meanings` of each
+/// engine.
 fn meanings() -> String {
-    let path = "functions/meanings.yaml";
-    println!("cargo::rerun-if-changed={path}");
-    let text = fs::read_to_string(path).expect("file of meanings");
+    let mut all: Vec<(String, [Vec<Call>; 6])> = Vec::new();
+    for (place, engine) in ENGINES.iter().enumerate() {
+        let path = format!("functions/{engine}.yaml");
+        let text = fs::read_to_string(&path).expect("file of functions");
+        for (meaning, calls) in calls(&text, &path) {
+            let found = all.iter().position(|(one, _)| *one == meaning);
+            let at = found.unwrap_or_else(|| {
+                all.push((meaning, Default::default()));
+                all.len() - 1
+            });
+            all[at].1[place] = calls;
+        }
+    }
     let mut code = "pub(super) static MEANINGS: &[Meaning] = &[\n".to_string();
-    for entry in text.split("\n  - ").skip(1) {
-        let fields: Vec<(&str, &str)> = entry
-            .lines()
-            .filter_map(|line| line.trim().split_once(": "))
-            .collect();
-        let field = |name: &str| fields.iter().find(|(key, _)| *key == name).map(|one| one.1);
-        let names = ENGINES.map(|engine| match field(engine) {
-            Some(names) => names.split(", ").collect(),
-            None => Vec::new(),
+    for (meaning, engines) in &all {
+        let count = engines.iter().filter(|calls| !calls.is_empty()).count();
+        assert!(count > 1, "{meaning}: one engine alone has this meaning");
+        let arguments = engines.iter().flatten().next().expect("a call").arguments;
+        let same = engines
+            .iter()
+            .flatten()
+            .all(|one| one.arguments == arguments);
+        assert!(same, "{meaning}: not the same arguments in every call");
+        let names = engines.each_ref().map(|calls| {
+            let names: Vec<&str> = calls.iter().map(|one| one.name.as_str()).collect();
+            format!("&{names:?}")
         });
         writeln!(
             code,
-            "    Meaning {{ meaning: {:?}, arguments: {}, names: [{}] }},",
-            field("meaning").expect("a meaning"),
-            field("arguments").expect("a count of arguments"),
-            names.map(|names| format!("&{names:?}")).join(", "),
+            "    Meaning {{ meaning: {meaning:?}, arguments: {arguments}, names: [{}] }},",
+            names.join(", "),
         )
         .unwrap();
     }
     code + "];\n"
+}
+
+/// The `meanings` of a file, with their calls.
+fn calls(text: &str, path: &str) -> Vec<(String, Vec<Call>)> {
+    let (_, text) = text.split_once("\nmeanings:\n").expect("meanings");
+    let (text, _) = text.split_once("\nfunctions:\n").expect("functions");
+    let mut meanings: Vec<(String, Vec<Call>)> = Vec::new();
+    for line in text.lines().filter(|line| !line.is_empty()) {
+        let content = line.trim_start();
+        match (line.len() - content.len(), content) {
+            (2, name) => {
+                let name = name.strip_suffix(':').expect("a meaning");
+                let new = meanings.iter().all(|(one, _)| one != name);
+                assert!(new, "{path}: {name} is there twice");
+                meanings.push((name.to_string(), Vec::new()));
+            }
+            (4, "calls:") => {}
+            (4, comment) if comment.starts_with("comment: ") => {}
+            (6, call) => {
+                let call = call.strip_prefix("- ").expect("a call");
+                let (name, arguments) = call
+                    .strip_suffix(')')
+                    .and_then(|call| call.split_once('('))
+                    .expect("a name and its arguments");
+                let arguments: Vec<&str> = arguments.split(", ").collect();
+                assert!(
+                    ["{a}", "{b}"].starts_with(&arguments),
+                    "{path}: {call}: arguments out of their order"
+                );
+                let (_, calls) = meanings.last_mut().expect("a meaning before its calls");
+                calls.push(Call {
+                    name: name.to_string(),
+                    arguments: arguments.len(),
+                });
+            }
+            _ => panic!("{path}: unknown line in meanings: {line}"),
+        }
+    }
+    meanings
 }
 
 /// Code of the table of the calls whose values differ.
