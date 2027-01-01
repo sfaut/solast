@@ -3,7 +3,7 @@ title: What it does not do
 description: What Solast leaves to the server, and what it keeps as a text.
 ---
 
-- **It knows no database.** It does not see that a table, a column or a function does not exist, nor that two types do not go together.
+- **It knows no database.** It does not see that a table, a column or a function does not exist, nor that two types do not go together. Only the [writing for another engine](/solast/translate/#warnings) warns of a function that the target does not have.
 - **It is more lenient than a server.** It can read a form that a server would refuse, above all in the options of the commands. The server has the last word.
 - **It does not read PL/pgSQL.** The body of such a routine is kept as a text.
 - **It speaks six engines.** For other ones, [`sqlparser`](https://github.com/apache/datafusion-sqlparser-rs) has many dialects.

@@ -8,7 +8,8 @@ import { Code } from '@astrojs/starlight/components'
 import { writtenElsewhere } from '../../parser/built.ts'
 import { ENGINES } from '../../parser/parser.ts'
 
-const text = 'SELECT `rank`, a <=> b\nFROM book\nWHERE signed && year DIV 100 = 19\nLIMIT 5, 10'
+const text =
+  'SELECT a <=> b, DATEDIFF(sold, bought)\nFROM book\nWHERE signed && year DIV 100 = 19\nLIMIT 5, 10'
 const written = writtenElsewhere(text, 'mysql')
 ---
 
@@ -17,8 +18,8 @@ const written = writtenElsewhere(text, 'mysql')
     <div class="head">
       <h2 id="elsewhere">The same query elsewhere, or a clear no</h2>
       <p>
-        Solast writes a query as another engine spells it. What this engine does not have is
-        refused, with its place, and what may give another value is told.
+        Solast writes a query as another engine spells it, functions included. What this engine does
+        not have is refused, with its place, and what may give another value is told.
       </p>
     </div>
     <ul>
@@ -48,7 +49,8 @@ const written = writtenElsewhere(text, 'mysql')
       ))}
     </ul>
     <p>
-      <a href="/solast/translate/">What is written, and what is refused</a>
+      <a href="/solast/translate/">What is written, and what is refused</a>, or{' '}
+      <a href="/solast/functions/">the functions of the six engines</a>
     </p>
   </div>
 </section>
